@@ -1204,8 +1204,13 @@ extern "C" bool {init_fun}() {{
             let autorcc: Vec<_> = autorcc.split(':').collect();
             self.qt_build = self.qt_build.autorcc_options(autorcc);
         }
-        let object_files = self.qt_build.cargo_link_libraries();
+        let (object_files, object_files_whole_archive) = self.qt_build.cargo_link_libraries();
         self.cc_builder.objects(object_files);
+        if !object_files_whole_archive.is_empty() {
+            let mut whole_archive_builder = self.qt_build.new_cc_builder();
+            whole_archive_builder.objects(object_files_whole_archive);
+            whole_archive_builder.compile("qt-plugin-initializers");
+        }
 
         // Define the Qt cfg to cargo
         //

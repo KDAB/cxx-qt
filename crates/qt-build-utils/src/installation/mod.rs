@@ -33,6 +33,12 @@ pub trait QtInstallation {
     /// The returned object files must be linked separately with [cc::Build::objects]
     /// until Cargo/rustc have a stable interface to link object files.
     fn link_modules(&self, qt_modules: &BTreeSet<String>) -> BTreeSet<PathBuf>;
+    /// Configure Cargo to link Qt's plugins if Qt was built statically.
+    /// The returned object files must be linked separately with [cc::Build::objects]
+    /// until Cargo/rustc have a stable interface to link object files. Also,
+    /// the [cc::Build] must have `builder.link_lib_modifier("+whole-archive")` called on it
+    /// or the static initializers for plugins will not get linked.
+    fn link_plugins(&self) -> BTreeSet<PathBuf>;
     /// Find the path to a given Qt tool for the Qt installation
     fn try_find_tool(&self, tool: QtTool) -> anyhow::Result<PathBuf>;
     /// Version of the detected Qt installation

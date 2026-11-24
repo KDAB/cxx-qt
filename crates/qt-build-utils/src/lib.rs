@@ -254,8 +254,15 @@ impl QtBuild {
     }
 
     /// Tell Cargo to link each Qt module.
-    pub fn cargo_link_libraries(&self) -> BTreeSet<PathBuf> {
-        self.qt_installation.link_modules(&self.qt_modules)
+    /// Any unarchived object files that must be linked are returned in the BTreeSets.
+    /// The first BTreeSet contains paths of object files that do NOT need to be linked
+    /// with +whole-archive; the second BTreeSet contains paths of objects that must be
+    /// linked with +whole-archive.
+    pub fn cargo_link_libraries(&self) -> (BTreeSet<PathBuf>, BTreeSet<PathBuf>) {
+        (
+            self.qt_installation.link_modules(&self.qt_modules),
+            self.qt_installation.link_plugins(),
+        )
     }
 
     /// Get the frmaework paths for Qt. This is intended to be passed to whichever tool

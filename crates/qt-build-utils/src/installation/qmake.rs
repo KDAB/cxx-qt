@@ -182,6 +182,7 @@ impl QtInstallation for QtInstallationQMake {
         let path_lib = self.qmake_query("QT_INSTALL_LIBS");
         let path_prefix = self.qmake_query("QT_INSTALL_PREFIX");
         let path_plugins = self.qmake_query("QT_INSTALL_PLUGINS");
+        let path_qml = self.qmake_query("QT_INSTALL_QML");
         let qt_version = self.qmake_version.clone();
         super::shared::link_for_qt_modules(
             qt_modules,
@@ -189,7 +190,23 @@ impl QtInstallation for QtInstallationQMake {
             path_lib,
             path_prefix,
             path_plugins,
+            path_qml,
             qt_version,
+        )
+    }
+
+    fn link_plugins(&self) -> BTreeSet<PathBuf> {
+        let path_prefix = self.qmake_query("QT_INSTALL_PREFIX");
+        let path_lib = self.qmake_query("QT_INSTALL_LIBS");
+        let path_plugins = self.qmake_query("QT_INSTALL_PLUGINS");
+        let path_qml = self.qmake_query("QT_INSTALL_QML");
+
+        super::shared::link_plugins(
+            path_prefix,
+            path_lib,
+            path_plugins,
+            path_qml,
+            &self.qmake_version,
         )
     }
 
