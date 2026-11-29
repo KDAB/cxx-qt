@@ -7,3 +7,11 @@
 #pragma once
 
 #include "core/qstring.h"
+#include "rust/cxx.h"
+
+namespace rust::cxxqtlib1 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+bool
+qstringEqStr(const QString& lhs, rust::Str rhs);
+#endif
+}
