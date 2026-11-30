@@ -162,21 +162,21 @@ impl TryFrom<PathBuf> for QtInstallationQMake {
 
 impl QtInstallation for QtInstallationQMake {
     fn framework_paths(&self, qt_modules: &[String]) -> Vec<PathBuf> {
-        let path_lib = PathBuf::from(self.qmake_query("QT_INSTALL_LIBS"));
+        let path_lib = self.qmake_query("QT_INSTALL_LIBS");
         super::shared::framework_paths_for_qt_modules(qt_modules, path_lib)
     }
 
     fn include_paths(&self, qt_modules: &[String]) -> Vec<PathBuf> {
-        let path_include = PathBuf::from(self.qmake_query("QT_INSTALL_HEADERS"));
-        let path_lib = PathBuf::from(self.qmake_query("QT_INSTALL_LIBS"));
+        let path_include = self.qmake_query("QT_INSTALL_HEADERS");
+        let path_lib = self.qmake_query("QT_INSTALL_LIBS");
         super::shared::include_paths_for_qt_modules(qt_modules, path_include, path_lib)
     }
 
     fn link_modules(&self, builder: &mut cc::Build, qt_modules: &[String]) {
         let path_frameworks = self.framework_paths(qt_modules);
-        let path_lib = PathBuf::from(self.qmake_query("QT_INSTALL_LIBS"));
-        let path_prefix = PathBuf::from(self.qmake_query("QT_INSTALL_PREFIX"));
-        let path_plugins = PathBuf::from(self.qmake_query("QT_INSTALL_PLUGINS"));
+        let path_lib = self.qmake_query("QT_INSTALL_LIBS");
+        let path_prefix = self.qmake_query("QT_INSTALL_PREFIX");
+        let path_plugins = self.qmake_query("QT_INSTALL_PLUGINS");
         let qt_version = self.qmake_version.clone();
         super::shared::link_for_qt_modules(
             builder,
