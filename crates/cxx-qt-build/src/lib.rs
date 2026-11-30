@@ -886,12 +886,7 @@ impl CxxQtBuilder {
                 );
             }
 
-            // TODO: for now we use the global CxxQtBuilder cc_builder
-            // this means that any includes/files etc on these are in this builder
-            // but we cannot have separate builds until we can configure includes,
-            // qt modules, files, cc_builder options etc in the QmlModule itself
             let cc_builder = &mut self.cc_builder;
-            qtbuild.cargo_link_libraries(cc_builder);
 
             let mut qml_metatypes_json: Vec<PathBuf> = moc_products
                 .iter()
@@ -1265,7 +1260,8 @@ extern "C" bool {init_fun}() {{
             let autorcc: Vec<_> = autorcc.split(':').collect();
             qtbuild = qtbuild.autorcc_options(autorcc);
         }
-        qtbuild.cargo_link_libraries(&mut self.cc_builder);
+        let object_files = qtbuild.cargo_link_libraries(&mut self.cc_builder);
+        self.cc_builder.objects(object_files);
 
         // Define the Qt cfg to cargo
         //

@@ -57,6 +57,7 @@ pub use tool::{
 mod utils;
 
 use std::{
+    collections::HashSet,
     env,
     ffi::{OsStr, OsString},
     fs::File,
@@ -246,8 +247,8 @@ impl QtBuild {
     }
 
     /// Tell Cargo to link each Qt module.
-    pub fn cargo_link_libraries(&self, builder: &mut cc::Build) {
-        self.qt_installation.link_modules(builder, &self.qt_modules);
+    pub fn cargo_link_libraries(&self, builder: &mut cc::Build) -> HashSet<PathBuf> {
+        self.qt_installation.link_modules(builder, &self.qt_modules)
     }
 
     /// Get the frmaework paths for Qt. This is intended to be passed to whichever tool
