@@ -10,6 +10,9 @@
 
 #include "rust/cxx.h"
 
+using QCommandLineOptionFlag = QCommandLineOption::Flag;
+using QCommandLineOptionFlags = QCommandLineOption::Flags;
+
 // Define namespace otherwise we hit a GCC bug
 // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=56480
 namespace rust {

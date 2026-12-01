@@ -4,14 +4,29 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use cxx::{type_id, ExternType};
-use cxx_qt_lib::{QString, QStringList};
+use cxx_qt_lib::{unsafe_impl_qflag, QFlags, QString, QStringList};
 use std::mem::MaybeUninit;
 
 #[cxx::bridge]
 mod ffi {
+
+    #[repr(u32)]
+    enum QCommandLineOptionFlag {
+        /// Hide this option in the user-visible help output. All options are visible by default. Setting this flag for a particular option makes it internal, i.e. not listed in the help output.
+        HiddenFromHelp = 1,
+        /// The option will always be understood as a short option, regardless of what was set by QCommandLineParser::setSingleDashWordOptionMode. This allows flags such as -DDEFINE=VALUE or -I/include/path to be interpreted as short flags even when the parser is in QCommandLineParser::ParseAsLongOptions mode.
+        ShortOptionStyle = 2,
+        #[cfg(cxxqt_qt_version_at_least_6_9)]
+        /// No options beyond this one will be parsed. Useful for cases where you need to send extra command line arguments to a secondary application. If a value is provided for this option, it will be ignored.
+        IgnoreOptionsAfter = 4,
+    }
+
     unsafe extern "C++" {
         include!("cxx-qt-lib-extras/core/qcommandlineoption.h");
         type QCommandLineOption = super::QCommandLineOption;
+        type QCommandLineOptionFlags = super::QCommandLineOptionFlags;
+        type QCommandLineOptionFlag;
+
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
         include!("cxx-qt-lib/qstringlist.h");
@@ -26,6 +41,13 @@ mod ffi {
 
         /// Returns the names set for this option.
         fn names(self: &QCommandLineOption) -> QStringList;
+
+        /// Returns a set of flags that affect this command-line option.
+        fn flags(self: &QCommandLineOption) -> QCommandLineOptionFlags;
+
+        /// Set the set of flags that affect this command-line option to flags.
+        #[rust_name = "set_flags"]
+        fn setFlags(self: &mut QCommandLineOption, flags: QCommandLineOptionFlags);
 
         /// Sets the default value used for this option to `default_value`.
         ///
@@ -85,6 +107,8 @@ mod ffi {
     }
 }
 
+pub use ffi::QCommandLineOptionFlag;
+
 /// The `QCommandLineOption` class defines a possible command-line option.
 ///
 /// Qt Documentation: [QCommandLineOption](https://doc.qt.io/qt/qcommandlineoption.html#details)
@@ -120,6 +144,11 @@ impl From<&QStringList> for QCommandLineOption {
         ffi::qcommandlineoption_init_from_qstringlist(names)
     }
 }
+
+/// [`QFlags`] of [`QCommandLineOptionFlag`].
+pub type QCommandLineOptionFlags = QFlags<QCommandLineOptionFlag>;
+
+unsafe_impl_qflag!(QCommandLineOptionFlag, "QCommandLineOptionFlags", u32);
 
 // Safety:
 //

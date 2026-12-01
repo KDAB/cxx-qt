@@ -10,7 +10,7 @@ mod qelapsedtimer;
 pub use qelapsedtimer::QElapsedTimer;
 
 mod qcommandlineoption;
-pub use qcommandlineoption::QCommandLineOption;
+pub use qcommandlineoption::{QCommandLineOption, QCommandLineOptionFlag, QCommandLineOptionFlags};
 
 mod qcommandlineparser;
 pub use qcommandlineparser::QCommandLineParser;
