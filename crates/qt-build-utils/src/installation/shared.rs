@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::{parse_cflags, utils};
 
@@ -13,9 +13,10 @@ use crate::{parse_cflags, utils};
 /// so try them first then fallback to none.
 pub(crate) fn find_prl_for_qt_module(
     qt_module: &str,
-    path_lib: PathBuf,
+    path_lib: impl AsRef<Path>,
     qt_version: &semver::Version,
 ) -> Option<PathBuf> {
+    let path_lib = path_lib.as_ref();
     let version_major = qt_version.major;
     // TODO: should this instead read the CARGO_CFG_TARGET_* for the arch?
     for arch in ["_arm64-v8a", "_armeabi-v7a", "_x86", "_x86_64", ""] {
@@ -32,14 +33,15 @@ pub(crate) fn find_prl_for_qt_module(
 
 pub(crate) fn framework_paths_for_qt_modules(
     _qt_modules: &[String],
-    path_lib: PathBuf,
+    path_lib: impl AsRef<Path>,
 ) -> Vec<PathBuf> {
+    let path_lib = path_lib.as_ref();
     let mut paths = vec![];
 
     if utils::is_apple_target() {
         // Note that this adds the framework path which allows for
         // includes such as <QtCore/QObject> to be resolved correctly
-        paths.push(path_lib);
+        paths.push(path_lib.to_path_buf());
     }
 
     paths.into_iter().filter(|path| path.exists()).collect()
@@ -47,9 +49,11 @@ pub(crate) fn framework_paths_for_qt_modules(
 
 pub(crate) fn include_paths_for_qt_modules(
     qt_modules: &[String],
-    path_include: PathBuf,
-    path_lib: PathBuf,
+    path_include: impl AsRef<Path>,
+    path_lib: impl AsRef<Path>,
 ) -> Vec<PathBuf> {
+    let path_include = path_include.as_ref();
+    let path_lib = path_lib.as_ref();
     let mut paths = vec![];
 
     for qt_module in qt_modules {
@@ -76,7 +80,7 @@ pub(crate) fn include_paths_for_qt_modules(
     }
 
     // Add the QT_INSTALL_HEADERS itself
-    paths.push(path_include);
+    paths.push(path_include.to_path_buf());
 
     paths.into_iter().filter(|path| path.exists()).collect()
 }
@@ -94,13 +98,16 @@ fn lib_with_prefix(lib_name: &str) -> String {
 fn link_qt_module_prl(
     builder: &mut cc::Build,
     link_lib: String,
-    path_lib: PathBuf,
-    path_prefix: PathBuf,
-    path_prl: PathBuf,
+    path_lib: impl AsRef<Path>,
+    path_prefix: impl AsRef<Path>,
+    path_prl: impl AsRef<Path>,
 ) {
+    let path_lib = path_lib.as_ref();
+    let path_prefix = path_prefix.as_ref();
+    let path_prl = path_prl.as_ref();
     println!("cargo::rustc-link-lib={link_lib}");
 
-    match std::fs::read_to_string(path_prl.clone()) {
+    match std::fs::read_to_string(path_prl) {
         Ok(prl) => {
             for line in prl.lines() {
                 if let Some(line) = line.strip_prefix("QMAKE_PRL_LIBS = ") {
@@ -127,11 +134,14 @@ pub(crate) fn link_for_qt_modules(
     builder: &mut cc::Build,
     qt_modules: &[String],
     path_frameworks: Vec<PathBuf>,
-    path_lib: PathBuf,
-    path_prefix: PathBuf,
-    path_plugins: PathBuf,
+    path_lib: impl AsRef<Path>,
+    path_prefix: impl AsRef<Path>,
+    path_plugins: impl AsRef<Path>,
     qt_version: semver::Version,
 ) {
+    let path_lib = path_lib.as_ref();
+    let path_prefix = path_prefix.as_ref();
+    let path_plugins = path_plugins.as_ref();
     println!("cargo::rustc-link-search={}", path_lib.display());
 
     // Add the QT_INSTALL_LIBS as a framework link search path as well
@@ -176,20 +186,14 @@ pub(crate) fn link_for_qt_modules(
         } else {
             (
                 format!("Qt{}{qt_module}", qt_version.major),
-                super::shared::find_prl_for_qt_module(qt_module, path_lib.clone(), &qt_version)
+                super::shared::find_prl_for_qt_module(qt_module, path_lib, &qt_version)
                     .unwrap_or_else(|| {
                         panic!("Could not find a prl path for Qt module: {qt_module}");
                     }),
             )
         };
 
-        super::shared::link_qt_module_prl(
-            builder,
-            link_lib.clone(),
-            path_lib.clone(),
-            path_prefix.clone(),
-            path_prl,
-        );
+        super::shared::link_qt_module_prl(builder, link_lib, path_lib, path_prefix, path_prl);
     }
 
     if utils::is_emscripten_target() {
