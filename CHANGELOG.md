@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - cxx-qt-build defines `QT_NO_DEBUG` in release builds, as `is_debug` took every build for a debug build, which kept `Q_ASSERT` active in release builds and warned about debug builds of dynamic QML plugins under MSVC in release builds as well
 - qt-build-utils runs qmltyperegistrar before qmlcachegen, which read the `plugin.qmltypes` of the previous build (or none on a clean build), so ahead-of-time compiled QML could call the wrong method of a QObject whose signals or methods had changed and crash
 - qt-build-utils resolves the moc output directory on Unix, so moc output for a header outside `OUT_DIR` now builds when the target directory is a symlink
+- cxx-qt-lib now builds on 32-bit x86, where `QVariant` is 16 bytes because `double` is 4-byte aligned
 
 ### Removed
 
