@@ -25,7 +25,14 @@
 // The three uints are optimised to a reduced size of ushorts
 // https://code.qt.io/cgit/qt/qtbase.git/tree/src/corelib/kernel/qvariant.h?h=v5.15.6-lts-lgpl#n491
 // https://code.qt.io/cgit/qt/qtbase.git/tree/src/corelib/kernel/qvariant.h?h=v5.15.6-lts-lgpl#n411
-#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
+#if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)) && defined(Q_PROCESSOR_X86_32) && !defined(Q_OS_WIN)
+// On non-Windows 32-bit x86, double is 4-byte aligned, so the union of
+// three pointers and the flags word take 16 bytes in total.
+assert_alignment_and_size(QVariant, {
+  double a0;
+  ::std::size_t a1[2];
+});
+#elif (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
 assert_alignment_and_size(QVariant, {
   double a0;
   ::std::size_t a1[3];
