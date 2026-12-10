@@ -15,6 +15,7 @@ fn main() {
         .file("src/qcoreapplication.rs")
         .file("src/qdate.rs")
         .file("src/qdatetime.rs")
+        .file("src/qfont.rs")
         .file("src/qflags.rs")
         .file("src/qgenericmatrix.rs")
         .file("src/qguiapplication.rs")
