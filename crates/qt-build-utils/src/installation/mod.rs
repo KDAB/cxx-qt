@@ -12,7 +12,7 @@ pub(crate) mod qt_minimal;
 mod shared;
 
 use semver::Version;
-use std::path::PathBuf;
+use std::{collections::HashSet, path::PathBuf};
 
 use crate::QtTool;
 
@@ -29,21 +29,10 @@ pub trait QtInstallation {
     ///
     /// This is intended to be passed to whichever tool you are using to invoke the C++ compiler.
     fn include_paths(&self, qt_modules: &[String]) -> Vec<PathBuf>;
-    /// Configure the given cc::Build and cargo to link to the given Qt modules
-    ///
-    // TODO: should we hand in a cc::Build or should we instead return a struct
-    // with details of the rustc-link-lib / search paths ? and then have the
-    // calling function apply those and any flags to the cc::Build?
-    // eg return the following?
-    //
-    // pub struct LinkArgs {
-    //     builder_flag_if_supported: Vec<String>,
-    //     builder_object: Vec<String>,
-    //     rustc_link_arg: Vec<String>,
-    //     rustc_link_lib: Vec<String>,
-    //     rustc_link_search: Vec<String>,
-    // }
-    fn link_modules(&self, builder: &mut cc::Build, qt_modules: &[String]);
+    /// Configure Cargo to link to the given Qt modules
+    /// The returned object files must be linked separately with [cc::Build::objects]
+    /// until Cargo/rustc have a stable interface to link object files.
+    fn link_modules(&self, builder: &mut cc::Build, qt_modules: &[String]) -> HashSet<PathBuf>;
     /// Find the path to a given Qt tool for the Qt installation
     fn try_find_tool(&self, tool: QtTool) -> anyhow::Result<PathBuf>;
     /// Version of the detected Qt installation

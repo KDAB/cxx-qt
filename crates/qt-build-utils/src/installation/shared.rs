@@ -3,7 +3,10 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
 use crate::{parse_cflags, utils};
 
@@ -96,27 +99,26 @@ fn lib_with_prefix(lib_name: &str) -> String {
 }
 
 fn link_qt_module_prl(
-    builder: &mut cc::Build,
     link_lib: String,
     path_lib: impl AsRef<Path>,
     path_prefix: impl AsRef<Path>,
     path_prl: impl AsRef<Path>,
-) {
+) -> HashSet<PathBuf> {
     let path_lib = path_lib.as_ref();
     let path_prefix = path_prefix.as_ref();
     let path_prl = path_prl.as_ref();
     println!("cargo::rustc-link-lib={link_lib}");
 
+    let mut object_files = HashSet::new();
     match std::fs::read_to_string(path_prl) {
         Ok(prl) => {
             for line in prl.lines() {
                 if let Some(line) = line.strip_prefix("QMAKE_PRL_LIBS = ") {
-                    parse_cflags::parse_libs_cflags(
+                    object_files.extend(parse_cflags::parse_libs_cflags(
                         line.replace(r"$$[QT_INSTALL_LIBS]", &path_lib.to_string_lossy())
                             .replace(r"$$[QT_INSTALL_PREFIX]", &path_prefix.to_string_lossy())
                             .as_bytes(),
-                        builder,
-                    );
+                    ));
                 }
             }
         }
@@ -128,6 +130,7 @@ fn link_qt_module_prl(
             );
         }
     }
+    object_files
 }
 
 pub(crate) fn link_for_qt_modules(
@@ -138,10 +141,11 @@ pub(crate) fn link_for_qt_modules(
     path_prefix: impl AsRef<Path>,
     path_plugins: impl AsRef<Path>,
     qt_version: semver::Version,
-) {
+) -> HashSet<PathBuf> {
     let path_lib = path_lib.as_ref();
     let path_prefix = path_prefix.as_ref();
     let path_plugins = path_plugins.as_ref();
+    let mut object_files = HashSet::new();
     println!("cargo::rustc-link-search={}", path_lib.display());
 
     // Add the QT_INSTALL_LIBS as a framework link search path as well
@@ -193,19 +197,24 @@ pub(crate) fn link_for_qt_modules(
             )
         };
 
-        super::shared::link_qt_module_prl(builder, link_lib, path_lib, path_prefix, path_prl);
+        object_files.extend(super::shared::link_qt_module_prl(
+            link_lib,
+            path_lib,
+            path_prefix,
+            path_prl,
+        ));
     }
 
     if utils::is_emscripten_target() {
         let path_platforms = path_plugins.join("platforms");
         println!("cargo::rustc-link-search={}", path_platforms.display());
         let path_prl = path_platforms.join("libqwasm.prl");
-        super::shared::link_qt_module_prl(
-            builder,
+        object_files.extend(super::shared::link_qt_module_prl(
             "qwasm".to_string(),
             path_lib,
             path_prefix,
             path_prl,
-        );
+        ));
     }
+    object_files
 }

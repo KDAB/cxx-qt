@@ -5,7 +5,12 @@
 
 use semver::Version;
 use std::{
-    cell::RefCell, collections::HashMap, env, io::ErrorKind, path::PathBuf, process::Command,
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+    env,
+    io::ErrorKind,
+    path::PathBuf,
+    process::Command,
 };
 
 use crate::{QtBuildError, QtInstallation, QtTool};
@@ -172,7 +177,7 @@ impl QtInstallation for QtInstallationQMake {
         super::shared::include_paths_for_qt_modules(qt_modules, path_include, path_lib)
     }
 
-    fn link_modules(&self, builder: &mut cc::Build, qt_modules: &[String]) {
+    fn link_modules(&self, builder: &mut cc::Build, qt_modules: &[String]) -> HashSet<PathBuf> {
         let path_frameworks = self.framework_paths(qt_modules);
         let path_lib = self.qmake_query("QT_INSTALL_LIBS");
         let path_prefix = self.qmake_query("QT_INSTALL_PREFIX");
@@ -186,7 +191,7 @@ impl QtInstallation for QtInstallationQMake {
             path_prefix,
             path_plugins,
             qt_version,
-        );
+        )
     }
 
     fn try_find_tool(&self, tool: QtTool) -> anyhow::Result<PathBuf> {

@@ -8,7 +8,7 @@ mod checksum;
 mod download;
 mod extract;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::DirEntry;
 use std::path::{Path, PathBuf};
 
@@ -149,7 +149,7 @@ impl QtInstallation for QtInstallationQtMinimal {
         super::shared::include_paths_for_qt_modules(qt_modules, path_include, path_lib)
     }
 
-    fn link_modules(&self, builder: &mut cc::Build, qt_modules: &[String]) {
+    fn link_modules(&self, builder: &mut cc::Build, qt_modules: &[String]) -> HashSet<PathBuf> {
         let path_frameworks = self.framework_paths(qt_modules);
         let path_lib = self.path_qt.join("lib");
         let path_prefix = self.path_qt.clone();
@@ -163,7 +163,7 @@ impl QtInstallation for QtInstallationQtMinimal {
             path_prefix,
             path_plugins,
             qt_version,
-        );
+        )
     }
 
     fn try_find_tool(&self, tool: crate::QtTool) -> anyhow::Result<PathBuf> {
