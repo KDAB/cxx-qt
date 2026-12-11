@@ -375,6 +375,25 @@ jobs:
                 libgl1-mesa-dev
                 libvulkan-dev
                 libxkbcommon-dev
+          - name: Ubuntu 26.04 (gcc) Qt6
+            os: ubuntu-26.04
+            qt_version: 6
+            aqt_version: '6.12.1'
+            aqt_arch: 'linux_gcc_64'
+            aqt_host: 'linux'
+            qmake_path: /home/runner/work/cxx-qt/Qt/6.12.1/gcc_64/bin/qmake
+            cores: 4
+            qt_qpa_platform: offscreen
+            compiler_cache_path: /home/runner/.cache/sccache
+            sccache_log_path: /home/runner/.cache/sccache_log.txt
+            clang_format_path: /home/runner/.local/bin/clang-format
+            cargo_dir: ~/.cargo
+            rustc_wrapper: sccache
+            build_type: Release
+            packages-extra: >-
+                libgl1-mesa-dev
+                libvulkan-dev
+                libxkbcommon-dev
 
           - name: macOS 15 (clang) Qt5
             os: macos-15-intel
