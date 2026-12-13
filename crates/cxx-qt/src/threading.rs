@@ -95,16 +95,33 @@ impl<T> CxxQtThread<T>
 where
     T: Threading,
 {
-    /// Queue the given closure onto the Qt event loop for this QObject
+    /// Queue the given closure onto the Qt event loop for this QObject and return without
+    /// blocking the calling thread.
     ///
     /// The first argument of the closure is a pinned mutable reference to the QObject.
-    /// With this parameter, you can then update the QObject to reflect any state changes that have occured in the background thread.
+    /// With this parameter, you can then update the QObject to reflect any state changes that have
+    /// occured in the background thread.
     pub fn queue<F>(&self, f: F) -> Result<(), crate::ThreadingQueueError>
     where
-        F: FnOnce(Pin<&mut T>),
-        F: Send + 'static,
+        F: FnOnce(Pin<&mut T>) + Send + 'static,
     {
         T::queue(self, f)
+    }
+
+    /// Queue the given closure onto the Qt event loop for this QObject, blocking the calling
+    /// thread until the closure returns.
+    ///
+    /// The first argument of the closure is a pinned mutable reference to the QObject.
+    /// With this parameter, you can then update the QObject to reflect any state changes that have
+    /// occured in the background thread.
+    ///
+    /// This should never be called from the thread the QObject lives in, otherwise the application
+    /// will deadlock.
+    pub fn queue_blocking<F>(&self, f: F) -> Result<(), crate::ThreadingQueueError>
+    where
+        F: FnOnce(Pin<&mut T>) + Send + 'static,
+    {
+        T::queue_blocking(self, f)
     }
 
     /// Checks whether the associated `QObject` has been destroyed.

@@ -29,6 +29,10 @@ pub fn generate(
     let (thread_queue_name, thread_queue_attrs, thread_queue_qualified) = qobject_names
         .cxx_qt_ffi_method("cxxQtThreadQueue")
         .into_cxx_parts();
+    let (thread_queue_block_name, thread_queue_block_attrs, thread_queue_block_qualified) =
+        qobject_names
+            .cxx_qt_ffi_method("cxxQtThreadQueueBlocking")
+            .into_cxx_parts();
     let (thread_clone_name, thread_clone_attrs, thread_clone_qualified) = qobject_names
         .cxx_qt_ffi_method("cxxQtThreadClone")
         .into_cxx_parts();
@@ -82,6 +86,15 @@ pub fn generate(
                     ) -> u8;
 
                     #[doc(hidden)]
+                    #(#thread_queue_block_attrs)*
+                    #(#cfgs)*
+                    fn #thread_queue_block_name(
+                        cxx_qt_thread: &#cxx_qt_thread_ident,
+                        func: fn(Pin<&mut #cpp_struct_ident>, Box<#cxx_qt_thread_queued_fn_ident>),
+                        arg: Box<#cxx_qt_thread_queued_fn_ident>,
+                    ) -> u8;
+
+                    #[doc(hidden)]
                     #(#thread_clone_attrs)*
                     #(#cfgs)*
                     fn #thread_clone_name(cxx_qt_thread: &#cxx_qt_thread_ident) -> #cxx_qt_thread_ident;
@@ -126,8 +139,7 @@ pub fn generate(
                     #[doc(hidden)]
                     fn queue<F>(cxx_qt_thread: &#module_ident::#cxx_qt_thread_ident, f: F) -> std::result::Result<(), cxx_qt::ThreadingQueueError>
                     where
-                        F: FnOnce(core::pin::Pin<&mut #qualified_impl>),
-                        F: Send + 'static,
+                        F: FnOnce(core::pin::Pin<&mut #qualified_impl>) + Send + 'static,
                     {
                         // Wrap the given closure and pass in to C++ function as an opaque type
                         // to work around the cxx limitation.
@@ -142,6 +154,29 @@ pub fn generate(
                         }
                         let arg = #cxx_qt_thread_queued_fn_ident { inner: std::boxed::Box::new(f) };
                         match #thread_queue_qualified(cxx_qt_thread, func, std::boxed::Box::new(arg)) {
+                            0 => Ok(()),
+                            others => Err(others.into()),
+                        }
+                    }
+
+                    #[doc(hidden)]
+                    fn queue_blocking<F>(cxx_qt_thread: &#module_ident::#cxx_qt_thread_ident, f: F) -> std::result::Result<(), cxx_qt::ThreadingQueueError>
+                    where
+                        F: FnOnce(core::pin::Pin<&mut #qualified_impl>) + Send + 'static,
+                    {
+                        // Wrap the given closure and pass in to C++ function as an opaque type
+                        // to work around the cxx limitation.
+                        // https://github.com/dtolnay/cxx/issues/114
+                        #[allow(clippy::boxed_local)]
+                        #[doc(hidden)]
+                        fn func(
+                            obj: core::pin::Pin<&mut #qualified_impl>,
+                            arg: std::boxed::Box<#cxx_qt_thread_queued_fn_ident>,
+                        ) {
+                            (arg.inner)(obj)
+                        }
+                        let arg = #cxx_qt_thread_queued_fn_ident { inner: std::boxed::Box::new(f) };
+                        match #thread_queue_block_qualified(cxx_qt_thread, func, std::boxed::Box::new(arg)) {
                             0 => Ok(()),
                             others => Err(others.into()),
                         }
@@ -224,6 +259,15 @@ mod tests {
                     ) -> u8;
 
                     #[doc(hidden)]
+                    #[cxx_name = "cxxQtThreadQueueBlocking"]
+                    #[namespace = "rust::cxxqt1"]
+                    fn cxx_qt_ffi_MyObject_cxxQtThreadQueueBlocking(
+                        cxx_qt_thread: &MyObjectCxxQtThread,
+                        func: fn(Pin<&mut MyObject>, Box<MyObjectCxxQtThreadQueuedFn>),
+                        arg: Box<MyObjectCxxQtThreadQueuedFn>,
+                    ) -> u8;
+
+                    #[doc(hidden)]
                     #[cxx_name = "cxxQtThreadClone"]
                     #[namespace = "rust::cxxqt1"]
                     fn cxx_qt_ffi_MyObject_cxxQtThreadClone(cxx_qt_thread: &MyObjectCxxQtThread) -> MyObjectCxxQtThread;
@@ -271,8 +315,7 @@ mod tests {
                     #[doc(hidden)]
                     fn queue<F>(cxx_qt_thread: &qobject::MyObjectCxxQtThread, f: F) -> std::result::Result<(), cxx_qt::ThreadingQueueError>
                     where
-                        F: FnOnce(core::pin::Pin<&mut qobject::MyObject>),
-                        F: Send + 'static,
+                        F: FnOnce(core::pin::Pin<&mut qobject::MyObject>) + Send + 'static,
                     {
                         // Wrap the given closure and pass in to C++ function as an opaque type
                         // to work around the cxx limitation.
@@ -287,6 +330,29 @@ mod tests {
                         }
                         let arg = MyObjectCxxQtThreadQueuedFn { inner: std::boxed::Box::new(f) };
                         match qobject::cxx_qt_ffi_MyObject_cxxQtThreadQueue(cxx_qt_thread, func, std::boxed::Box::new(arg)) {
+                            0 => Ok(()),
+                            others => Err(others.into()),
+                        }
+                    }
+
+                    #[doc(hidden)]
+                    fn queue_blocking<F>(cxx_qt_thread: &qobject::MyObjectCxxQtThread, f: F) -> std::result::Result<(), cxx_qt::ThreadingQueueError>
+                    where
+                        F: FnOnce(core::pin::Pin<&mut qobject::MyObject>) + Send + 'static,
+                    {
+                        // Wrap the given closure and pass in to C++ function as an opaque type
+                        // to work around the cxx limitation.
+                        // https://github.com/dtolnay/cxx/issues/114
+                        #[allow(clippy::boxed_local)]
+                        #[doc(hidden)]
+                        fn func(
+                            obj: core::pin::Pin<&mut qobject::MyObject>,
+                            arg: std::boxed::Box<MyObjectCxxQtThreadQueuedFn>,
+                        ) {
+                            (arg.inner)(obj)
+                        }
+                        let arg = MyObjectCxxQtThreadQueuedFn { inner: std::boxed::Box::new(f) };
+                        match qobject::cxx_qt_ffi_MyObject_cxxQtThreadQueueBlocking(cxx_qt_thread, func, std::boxed::Box::new(arg)) {
                             0 => Ok(()),
                             others => Err(others.into()),
                         }
