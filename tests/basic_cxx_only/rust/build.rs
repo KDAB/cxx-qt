@@ -4,9 +4,10 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use cxx_qt_build::CxxQtBuilder;
+use std::collections::BTreeSet;
 
 fn main() {
-    CxxQtBuilder::new()
+    CxxQtBuilder::new(BTreeSet::new())
         .file("src/lib.rs")
         .include_dir("../cpp")
         // cxx_test.cpp need to be compiled by cargo rather than CMakeLists.txt,

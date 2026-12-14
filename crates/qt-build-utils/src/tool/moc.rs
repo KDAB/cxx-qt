@@ -6,6 +6,7 @@
 use crate::{utils, QmlUri, QtInstallation, QtTool};
 
 use std::{
+    collections::BTreeSet,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -67,7 +68,7 @@ pub struct QtToolMoc {
 
 impl QtToolMoc {
     /// Construct a [QtToolMoc] from a given [QtInstallation]
-    pub fn new(qt_installation: &dyn QtInstallation, qt_modules: &[String]) -> Self {
+    pub fn new(qt_installation: &dyn QtInstallation, qt_modules: &BTreeSet<String>) -> Self {
         let executable = qt_installation
             .try_find_tool(QtTool::Moc)
             .expect("Could not find moc");

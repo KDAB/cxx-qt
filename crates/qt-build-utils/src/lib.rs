@@ -57,7 +57,7 @@ pub use tool::{
 mod utils;
 
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     env,
     ffi::{OsStr, OsString},
     fs::File,
@@ -102,7 +102,7 @@ pub struct QmlModuleRegistrationFiles {
 /// ```
 pub struct QtBuild {
     qt_installation: Box<dyn QtInstallation>,
-    qt_modules: Vec<String>,
+    qt_modules: BTreeSet<String>,
     autorcc_options: Vec<OsString>,
 }
 
@@ -110,7 +110,7 @@ impl QtBuild {
     /// Create a [QtBuild] automatically determining the [QtInstallation] depending on enable features
     /// and specify which Qt modules you are linking, ommitting the `Qt` prefix (`"Core"`
     /// rather than `"QtCore"`).
-    pub fn new(qt_modules: Vec<String>) -> anyhow::Result<Self> {
+    pub fn new(qt_modules: BTreeSet<String>) -> anyhow::Result<Self> {
         let find_qt_installation = || -> anyhow::Result<Box<dyn QtInstallation>> {
             // If QMAKE env var is set then try this first
             //
@@ -224,10 +224,10 @@ impl QtBuild {
     /// Qt modules you are linking, ommitting the `Qt` prefix (`"Core"` rather than `"QtCore"`).
     pub fn with_installation(
         qt_installation: Box<dyn QtInstallation>,
-        mut qt_modules: Vec<String>,
+        mut qt_modules: BTreeSet<String>,
     ) -> Self {
         if qt_modules.is_empty() {
-            qt_modules.push("Core".to_owned());
+            qt_modules.insert("Core".to_owned());
         }
 
         Self {

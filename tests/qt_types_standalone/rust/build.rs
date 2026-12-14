@@ -4,12 +4,13 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use cxx_qt_build::CxxQtBuilder;
+use std::collections::BTreeSet;
 
 fn main() {
-    let qtbuild = qt_build_utils::QtBuild::new(vec!["Core".to_owned()])
-        .expect("Could not find Qt installation");
+    let qtbuild =
+        qt_build_utils::QtBuild::new(BTreeSet::new()).expect("Could not find Qt installation");
 
-    let mut builder = CxxQtBuilder::new()
+    let mut builder = CxxQtBuilder::new(BTreeSet::new())
         .file("src/qbytearray.rs")
         .file("src/qcolor.rs")
         .file("src/qcoreapplication.rs")

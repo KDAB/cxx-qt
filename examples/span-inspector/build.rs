@@ -4,17 +4,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
+use std::collections::BTreeSet;
 
 fn main() {
+    let mut qt_modules = BTreeSet::new();
+    qt_modules.insert("Quick".to_owned());
     let qml_module = QmlModule::new("com.kdab.cxx_qt.span_inspector").qml_file("qml/main.qml");
-    CxxQtBuilder::new_qml_module(qml_module)
-        // Link Qt's Network library
-        // - Qt Core is always linked
-        // - Qt Gui is linked by enabling the qt_gui Cargo feature of cxx-qt-lib.
-        // - Qt Qml is linked by enabling the qt_qml Cargo feature of cxx-qt-lib.
-        // - Qt Qml requires linking Qt Network on macOS
-        .qt_module("Network")
-        .qt_module("Quick")
+    CxxQtBuilder::new_with_qml_module(Some(qt_modules), qml_module)
         .file("src/inspector.rs")
         .build();
 }

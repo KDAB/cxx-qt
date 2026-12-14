@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use cxx_qt_build::CxxQtBuilder;
-use std::path::PathBuf;
+use std::{collections::BTreeSet, path::PathBuf};
 fn qt_gui_enabled() -> bool {
     std::env::var("CARGO_FEATURE_QT_GUI").is_ok()
 }
@@ -52,8 +52,20 @@ fn write_definitions_header() {
 fn main() {
     write_definitions_header();
 
-    let qtbuild = qt_build_utils::QtBuild::new(vec!["Core".to_owned()])
-        .expect("Could not find Qt installation");
+    let mut qt_modules = BTreeSet::new();
+    if qt_gui_enabled() {
+        qt_modules.insert("Gui".to_owned());
+    }
+    if qt_qml_enabled() {
+        qt_modules.insert("Qml".to_owned());
+    }
+
+    if qt_quickcontrols_enabled() {
+        qt_modules.insert("QuickControls2".to_owned());
+    }
+
+    let qtbuild =
+        qt_build_utils::QtBuild::new(qt_modules.clone()).expect("Could not find Qt installation");
 
     let emscripten_targeted = match std::env::var("CARGO_CFG_TARGET_OS") {
         Ok(val) => val == "emscripten",
@@ -350,7 +362,7 @@ fn main() {
         cpp_files.extend(["core/qdatetime", "core/qtimezone"]);
     }
 
-    let mut builder = CxxQtBuilder::new()
+    let mut builder = CxxQtBuilder::new(qt_modules)
         // Use a short name due to the Windows file path limit!
         // We don't re-export these headers anyway
         .include_prefix("private")
@@ -362,20 +374,10 @@ fn main() {
         });
 
     if qt_gui_enabled() {
-        builder = builder
-            .qt_module("Gui")
-            .initializer(qt_build_utils::Initializer {
-                file: Some("src/gui/init.cpp".into()),
-                ..qt_build_utils::Initializer::default_signature("init_cxx_qt_lib_gui")
-            });
-    }
-
-    if qt_qml_enabled() {
-        builder = builder.qt_module("Qml");
-    }
-
-    if qt_quickcontrols_enabled() {
-        builder = builder.qt_module("QuickControls2");
+        builder = builder.initializer(qt_build_utils::Initializer {
+            file: Some("src/gui/init.cpp".into()),
+            ..qt_build_utils::Initializer::default_signature("init_cxx_qt_lib_gui")
+        });
     }
 
     let rust_bridges = rust_bridges
