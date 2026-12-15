@@ -54,7 +54,7 @@ pub use tool::{
     QtToolMoc, QtToolQmlCacheGen, QtToolQmlTypeRegistrar, QtToolQtPaths, QtToolRcc,
 };
 
-mod utils;
+pub mod utils;
 
 use std::{
     collections::{BTreeSet, HashSet},
@@ -488,5 +488,32 @@ impl QtBuild {
     /// The Qt modules to link
     pub fn qt_modules(&self) -> &BTreeSet<String> {
         &self.qt_modules
+    }
+
+    /// Create a new [cc::Build] setup to compile C++ code that links to Qt
+    pub fn new_cc_builder(&self) -> cc::Build {
+        let mut builder = cc::Build::new();
+        builder.cpp(true);
+        builder.std("c++17");
+        // MSVC
+        builder.flag_if_supported("/Zc:__cplusplus");
+        builder.flag_if_supported("/permissive-");
+        builder.flag_if_supported("/bigobj");
+        // MinGW requires big-obj otherwise debug builds fail
+        builder.flag_if_supported("-Wa,-mbig-obj");
+
+        for include_path in self.include_paths() {
+            builder.include(include_path);
+        }
+
+        if !utils::is_debug() {
+          // Make sure QT_NO_DEBUG is set appropriately.
+          // This is especially important when building dynamic QML modules under windows, where
+          // we always link against the release mode Qt.
+          // Q_PLUGIN_METADATA will otherwise report that the plugin was built in debug mode and
+          // the main binary will refuse to load it.
+          builder.define("QT_NO_DEBUG", None);
+        }
+        builder
     }
 }
