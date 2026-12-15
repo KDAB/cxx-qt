@@ -57,7 +57,7 @@ pub use tool::{
 pub mod utils;
 
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::BTreeSet,
     env,
     ffi::{OsStr, OsString},
     fs::File,
@@ -254,7 +254,7 @@ impl QtBuild {
     }
 
     /// Tell Cargo to link each Qt module.
-    pub fn cargo_link_libraries(&self) -> HashSet<PathBuf> {
+    pub fn cargo_link_libraries(&self) -> BTreeSet<PathBuf> {
         self.qt_installation.link_modules(&self.qt_modules)
     }
 

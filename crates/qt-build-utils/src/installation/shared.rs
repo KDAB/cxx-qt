@@ -140,11 +140,11 @@ pub(crate) fn link_for_qt_modules(
     path_prefix: impl AsRef<Path>,
     path_plugins: impl AsRef<Path>,
     qt_version: semver::Version,
-) -> HashSet<PathBuf> {
+) -> BTreeSet<PathBuf> {
     let path_lib = path_lib.as_ref();
     let path_prefix = path_prefix.as_ref();
     let path_plugins = path_plugins.as_ref();
-    let mut object_files = HashSet::new();
+    let mut object_files = BTreeSet::new();
     println!("cargo::rustc-link-search={}", path_lib.display());
 
     // Add the QT_INSTALL_LIBS as a framework link search path as well
