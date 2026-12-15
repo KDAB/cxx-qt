@@ -52,12 +52,14 @@ fn main() {
             "src/core/qeventloop.rs",
             "src/core/qcommandlineoption.rs",
             "src/core/qcommandlineparser.rs",
+            "src/core/qstandardpaths.rs",
             "src/gui/qapplication.rs",
         ])
         .cpp_files([
             "src/core/qelapsedtimer.cpp",
             "src/core/qcommandlineoption.cpp",
             "src/core/qcommandlineparser.cpp",
+            "src/core/qstandardpaths.cpp",
             "src/gui/qapplication.cpp",
             "src/qt_types.cpp",
         ])
