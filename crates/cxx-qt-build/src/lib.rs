@@ -1204,7 +1204,7 @@ extern "C" bool {init_fun}() {{
             let autorcc: Vec<_> = autorcc.split(':').collect();
             self.qt_build = self.qt_build.autorcc_options(autorcc);
         }
-        let object_files = self.qt_build.cargo_link_libraries(&mut self.cc_builder);
+        let object_files = self.qt_build.cargo_link_libraries();
         self.cc_builder.objects(object_files);
 
         // Define the Qt cfg to cargo
@@ -1221,7 +1221,8 @@ extern "C" bool {init_fun}() {{
         // We therefore need to push the full header directory including the prefix as an include path.
         // This is not ideal and should be removed in future as it allows user code direct access
         // to the generated files without any namespacing.
-        self.cc_builder.include(header_root.join(&self.include_prefix));
+        self.cc_builder
+            .include(header_root.join(&self.include_prefix));
 
         // Export the generated headers for this crate
         {

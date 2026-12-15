@@ -134,7 +134,6 @@ fn link_qt_module_prl(
 }
 
 pub(crate) fn link_for_qt_modules(
-    builder: &mut cc::Build,
     qt_modules: &BTreeSet<String>,
     path_frameworks: Vec<PathBuf>,
     path_lib: impl AsRef<Path>,
@@ -164,7 +163,6 @@ pub(crate) fn link_for_qt_modules(
 
         // Ensure that any framework paths are set to -F
         for framework_path in path_frameworks {
-            builder.flag_if_supported(format!("-F{}", framework_path.display()));
             // Also set the -rpath otherwise frameworks can not be found at runtime
             println!(
                 "cargo::rustc-link-arg=-Wl,-rpath,{}",

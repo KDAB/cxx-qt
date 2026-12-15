@@ -177,18 +177,13 @@ impl QtInstallation for QtInstallationQMake {
         super::shared::include_paths_for_qt_modules(qt_modules, path_include, path_lib)
     }
 
-    fn link_modules(
-        &self,
-        builder: &mut cc::Build,
-        qt_modules: &BTreeSet<String>,
-    ) -> HashSet<PathBuf> {
+    fn link_modules(&self, qt_modules: &BTreeSet<String>) -> HashSet<PathBuf> {
         let path_frameworks = self.framework_paths(qt_modules);
         let path_lib = self.qmake_query("QT_INSTALL_LIBS");
         let path_prefix = self.qmake_query("QT_INSTALL_PREFIX");
         let path_plugins = self.qmake_query("QT_INSTALL_PLUGINS");
         let qt_version = self.qmake_version.clone();
         super::shared::link_for_qt_modules(
-            builder,
             qt_modules,
             path_frameworks,
             path_lib,

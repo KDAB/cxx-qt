@@ -254,8 +254,8 @@ impl QtBuild {
     }
 
     /// Tell Cargo to link each Qt module.
-    pub fn cargo_link_libraries(&self, builder: &mut cc::Build) -> HashSet<PathBuf> {
-        self.qt_installation.link_modules(builder, &self.qt_modules)
+    pub fn cargo_link_libraries(&self) -> HashSet<PathBuf> {
+        self.qt_installation.link_modules(&self.qt_modules)
     }
 
     /// Get the frmaework paths for Qt. This is intended to be passed to whichever tool
@@ -506,13 +506,17 @@ impl QtBuild {
             builder.include(include_path);
         }
 
+        for framework_path in self.framework_paths() {
+            builder.flag_if_supported(format!("-F{}", framework_path.display()));
+        }
+
         if !utils::is_debug() {
-          // Make sure QT_NO_DEBUG is set appropriately.
-          // This is especially important when building dynamic QML modules under windows, where
-          // we always link against the release mode Qt.
-          // Q_PLUGIN_METADATA will otherwise report that the plugin was built in debug mode and
-          // the main binary will refuse to load it.
-          builder.define("QT_NO_DEBUG", None);
+            // Make sure QT_NO_DEBUG is set appropriately.
+            // This is especially important when building dynamic QML modules under windows, where
+            // we always link against the release mode Qt.
+            // Q_PLUGIN_METADATA will otherwise report that the plugin was built in debug mode and
+            // the main binary will refuse to load it.
+            builder.define("QT_NO_DEBUG", None);
         }
         builder
     }

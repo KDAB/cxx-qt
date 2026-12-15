@@ -35,11 +35,7 @@ pub trait QtInstallation {
     /// Configure Cargo to link to the given Qt modules
     /// The returned object files must be linked separately with [cc::Build::objects]
     /// until Cargo/rustc have a stable interface to link object files.
-    fn link_modules(
-        &self,
-        builder: &mut cc::Build,
-        qt_modules: &BTreeSet<String>,
-    ) -> HashSet<PathBuf>;
+    fn link_modules(&self, qt_modules: &BTreeSet<String>) -> HashSet<PathBuf>;
     /// Find the path to a given Qt tool for the Qt installation
     fn try_find_tool(&self, tool: QtTool) -> anyhow::Result<PathBuf>;
     /// Version of the detected Qt installation

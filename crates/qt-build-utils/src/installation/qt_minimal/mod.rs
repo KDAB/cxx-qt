@@ -149,18 +149,13 @@ impl QtInstallation for QtInstallationQtMinimal {
         super::shared::include_paths_for_qt_modules(qt_modules, path_include, path_lib)
     }
 
-    fn link_modules(
-        &self,
-        builder: &mut cc::Build,
-        qt_modules: &BTreeSet<String>,
-    ) -> HashSet<PathBuf> {
+    fn link_modules(&self, qt_modules: &BTreeSet<String>) -> HashSet<PathBuf> {
         let path_frameworks = self.framework_paths(qt_modules);
         let path_lib = self.path_qt.join("lib");
         let path_prefix = self.path_qt.clone();
         let path_plugins = self.path_qt.join("plugins");
         let qt_version = self.version.clone();
         super::shared::link_for_qt_modules(
-            builder,
             qt_modules,
             path_frameworks,
             path_lib,
