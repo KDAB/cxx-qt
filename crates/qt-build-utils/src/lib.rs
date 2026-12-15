@@ -477,4 +477,9 @@ impl QtBuild {
     pub fn qtpaths(&self) -> QtToolQtPaths {
         QtToolQtPaths::new(self.qt_installation.as_ref())
     }
+
+    /// The Qt modules to link
+    pub fn qt_modules(&self) -> &BTreeSet<String> {
+        &self.qt_modules
+    }
 }

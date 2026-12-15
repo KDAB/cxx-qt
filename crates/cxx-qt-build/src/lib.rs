@@ -358,14 +358,14 @@ fn qml_module_init_key(module_uri: &QmlUri) -> String {
 ///
 /// Note: The exact output format in the `CXX_QT_EXPORT_DIR` is unstable and may change with future
 /// releases, so treat this as an experimental feature.
-#[derive(Default)]
 pub struct CxxQtBuilder {
     rust_sources: Vec<PathBuf>,
     cpp_files: Vec<CppFile>,
     qrc_files: Vec<PathBuf>,
     qrc_resources: Vec<QResources>,
     init_files: Vec<qt_build_utils::Initializer>,
-    qt_modules: BTreeSet<String>,
+    qt_build: qt_build_utils::QtBuild,
+    dependencies: Vec<Dependency>,
     qml_module: Option<QmlModule>,
     cc_builder: cc::Build,
     include_prefix: String,
@@ -399,13 +399,22 @@ impl CxxQtBuilder {
             qt_modules.insert("Core".to_owned());
         }
 
+        let dependencies = Dependency::find_all();
+        for dependency in &dependencies {
+            qt_modules.extend(dependency.manifest.qt_modules.iter().cloned());
+        }
+
+        let qt_build =
+            qt_build_utils::QtBuild::new(qt_modules).expect("Could not find Qt installation");
+
         Self {
             rust_sources: vec![],
             cpp_files: vec![],
             qrc_files: vec![],
             qrc_resources: vec![],
             init_files: vec![],
-            qt_modules,
+            qt_build,
+            dependencies,
             qml_module: None,
             cc_builder: cc::Build::new(),
             include_prefix: crate_name(),
@@ -680,7 +689,7 @@ impl CxxQtBuilder {
     // A dependency can specify which of its own include paths it wants to export.
     // Set up each of these exported include paths as symlinks in our own include directory,
     // or deep copy the files if the platform does not support symlinks.
-    fn include_dependency(&mut self, dependency: &Dependency) {
+    fn include_dependency(dependency: &Dependency) {
         let header_root = dir::header_root();
         let dependency_root = dependency.path.join("include");
         for include_prefix in &dependency.manifest.exported_include_prefixes {
@@ -741,7 +750,7 @@ impl CxxQtBuilder {
 
     /// Returns the list of Moc products. Especially the qml_metatypes.json files are needed for
     /// the QML module generation later
-    fn moc_cpp_files(&mut self, qtbuild: &mut qt_build_utils::QtBuild) -> Vec<MocProducts> {
+    fn moc_cpp_files(&mut self) -> Vec<MocProducts> {
         self.cpp_files.iter().filter(|file| file.enable_moc).map(|CppFile {
             path,
             moc_arguments,
@@ -771,7 +780,7 @@ impl CxxQtBuilder {
                 }
                 moc_arguments = moc_arguments.uri(qml_module.uri.clone());
             }
-            let moc_products = qtbuild.moc().compile(path, moc_arguments);
+            let moc_products = self.qt_build.moc().compile(path, moc_arguments);
             // Include the moc folder
             if let Some(dir) = moc_products.cpp.parent() {
                 self.cc_builder.include(dir);
@@ -829,7 +838,6 @@ impl CxxQtBuilder {
 
     fn build_qml_modules(
         &mut self,
-        qtbuild: &mut qt_build_utils::QtBuild,
         moc_products: &[MocProducts],
     ) -> Vec<qt_build_utils::Initializer> {
         let mut initializer_functions = Vec::new();
@@ -886,13 +894,13 @@ impl CxxQtBuilder {
             std::fs::write(&builtins_path, include_str!("../cpp/builtins.h"))
                 .expect("Failed to write builtins.h");
             qml_metatypes_json.push(
-                qtbuild
+                self.qt_build
                     .moc()
                     .compile(builtins_path, MocArguments::default())
                     .metatypes_json,
             );
 
-            let qml_module_registration_files = qtbuild.register_qml_module(
+            let qml_module_registration_files = self.qt_build.register_qml_module(
                 &qml_metatypes_json,
                 &qml_module.uri,
                 qml_module.version_major,
@@ -1190,32 +1198,19 @@ extern "C" bool {init_fun}() {{
         self.qrc_files.extend(new_qrc_files);
     }
 
-    fn generate_cpp_from_qrc_files(
-        &mut self,
-        qtbuild: &mut qt_build_utils::QtBuild,
-    ) -> Vec<qt_build_utils::Initializer> {
+    fn generate_cpp_from_qrc_files(&mut self) -> Vec<qt_build_utils::Initializer> {
         self.qrc_files
             .iter()
             .map(|qrc_file| {
                 // Also ensure that each of the files in the qrc can cause a change
-                for qrc_inner_file in qtbuild.rcc().list(qrc_file) {
+                for qrc_inner_file in self.qt_build.rcc().list(qrc_file) {
                     println!("cargo::rerun-if-changed={}", qrc_inner_file.display());
                 }
                 // We need to link this using an object file or +whole-achive, the static initializer of
                 // the qrc file isn't lost.
-                qtbuild.rcc().compile(qrc_file)
+                self.qt_build.rcc().compile(qrc_file)
             })
             .collect()
-    }
-
-    /// The Qt modules of this crate and its dependencies, sorted, so that every build links them
-    /// in the same order and the build is reproducible.
-    fn qt_modules(&self, dependencies: &[Dependency]) -> BTreeSet<String> {
-        let mut qt_modules: BTreeSet<String> = self.qt_modules.iter().cloned().collect();
-        for dependency in dependencies {
-            qt_modules.extend(dependency.manifest.qt_modules.iter().cloned());
-        }
-        qt_modules
     }
 
     /// Generate and compile cxx-qt C++ code, as well as compile any additional files from
@@ -1228,39 +1223,35 @@ extern "C" bool {init_fun}() {{
         // Also write the common headers first, to make sure they don't conflict with any
         // dependencies
         Self::write_common_headers();
-        let dependencies = Dependency::find_all();
-        for dependency in &dependencies {
-            self.include_dependency(dependency);
+        for dependency in &self.dependencies {
+            Self::include_dependency(dependency);
         }
-        let qt_modules = self.qt_modules(&dependencies);
 
         // Ensure that the linker is setup correctly for Cargo builds
         qt_build_utils::QtPlatformLinker::init();
 
         let header_root = dir::header_root();
 
-        let mut qtbuild = qt_build_utils::QtBuild::new(qt_modules.iter().cloned().collect())
-            .expect("Could not find Qt installation");
         if let Some(autorcc) = env::var_os("CXX_QT_AUTORCC_OPTIONS") {
             let autorcc = autorcc
                 .to_str()
                 .expect("CXX_QT_AUTORCC_OPTIONS are not UTF-8!");
             let autorcc: Vec<_> = autorcc.split(':').collect();
-            qtbuild = qtbuild.autorcc_options(autorcc);
+            self.qt_build = self.qt_build.autorcc_options(autorcc);
         }
-        let object_files = qtbuild.cargo_link_libraries(&mut self.cc_builder);
+        let object_files = self.qt_build.cargo_link_libraries(&mut self.cc_builder);
         self.cc_builder.objects(object_files);
 
         // Define the Qt cfg to cargo
         //
         // TODO: do we have this as a helper on QtBuild too?
-        qt_build_utils::CfgGenerator::new(qtbuild.version())
+        qt_build_utils::CfgGenerator::new(self.qt_build.version())
             .prefix("cxxqt_")
             .range_major(5..=7)
             .build();
 
         // Ensure that Qt modules and apple framework are linked and searched correctly
-        let mut include_paths = qtbuild.include_paths();
+        let mut include_paths = self.qt_build.include_paths();
         include_paths.push(header_root.clone());
         // TODO: Some of the code generated by qmltyperegistrar doesn't add the include_prefix to
         // the #include directives.
@@ -1311,19 +1302,19 @@ extern "C" bool {init_fun}() {{
         // Generate files
         self.generate_cpp_files_from_cxxqt_bridges(&header_root, &self.include_prefix.clone());
 
-        let moc_products = self.moc_cpp_files(&mut qtbuild);
+        let moc_products = self.moc_cpp_files();
         for cpp_file in self.cpp_files.iter().filter(|file| file.compile) {
             self.cc_builder.file(&cpp_file.path);
         }
 
         // Bridges for QML modules are handled separately because
         // the metatypes_json generated by moc needs to be passed to qmltyperegistrar
-        let module_initializers = self.build_qml_modules(&mut qtbuild, &moc_products);
+        let module_initializers = self.build_qml_modules(&moc_products);
 
         self.generate_qrc_files_from_resources();
-        let qrc_initializers = self.generate_cpp_from_qrc_files(&mut qtbuild);
+        let qrc_initializers = self.generate_cpp_from_qrc_files();
 
-        let dependency_initializers = dependencies::initializers(&dependencies);
+        let dependency_initializers = dependencies::initializers(&self.dependencies);
         let private_initializers = dependency_initializers
             .into_iter()
             .chain(qrc_initializers)
@@ -1351,12 +1342,13 @@ extern "C" bool {init_fun}() {{
             self.cc_builder.compile(&static_lib_name());
         }
 
+        let dependencies = self.dependencies;
         Interface {
             manifest: Manifest {
                 name: crate_name(),
                 link_name: link_name().unwrap_or_default(),
                 initializers: vec![public_initializer.strip_file()],
-                qt_modules: qt_modules.into_iter().collect(),
+                qt_modules: self.qt_build.qt_modules().clone(),
                 exported_include_prefixes: vec![],
             },
             dependencies,
