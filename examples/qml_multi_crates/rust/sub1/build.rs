@@ -7,7 +7,7 @@ use cxx_qt_build::{CxxQtBuilder, QmlModule};
 
 fn main() {
     CxxQtBuilder::new_with_qml_module(
-        None,
+        [""],
         QmlModule::new("com.kdab.cxx_qt.demo.sub1").qml_file("qml/BlueRect.qml"),
     )
     .files(["src/sub1_object.rs"])

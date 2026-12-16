@@ -6,13 +6,10 @@
 
 // ANCHOR: book_build_rs
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
-use std::collections::BTreeSet;
 
 fn main() {
-    let mut qt_modules = BTreeSet::new();
-    qt_modules.insert("Quick".to_owned());
     CxxQtBuilder::new_with_qml_module(
-        Some(qt_modules),
+        ["Quick"],
         QmlModule::new("com.kdab.cxx_qt.demo")
             .qml_files([
                 "../qml/main.qml",

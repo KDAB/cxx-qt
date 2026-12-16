@@ -8,7 +8,7 @@ use cxx_qt_build::{CxxQtBuilder, PluginType, QmlModule};
 
 fn main() {
     CxxQtBuilder::new_with_qml_module(
-        None,
+        [""],
         // For this example, the main.qml will be part of the main binary, not the plugin.
         // The import in main.qml will then trigger loading the QML plugin
         QmlModule::new("com.kdab.cxx_qt.demo").plugin_type(PluginType::Dynamic),

@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use cxx_qt_build::CxxQtBuilder;
-use std::{collections::BTreeSet, path::PathBuf};
+use std::path::PathBuf;
 
 fn header_dir() -> PathBuf {
     PathBuf::from(std::env::var("OUT_DIR").unwrap())
@@ -44,11 +44,7 @@ fn main() {
 
     println!("cargo::rerun-if-changed=src/assertion_utils.h");
 
-    let mut qt_modules = BTreeSet::new();
-    qt_modules.insert("Gui".to_owned());
-    qt_modules.insert("Widgets".to_owned());
-
-    CxxQtBuilder::new(qt_modules)
+    CxxQtBuilder::new(["Gui", "Widgets"])
         .files([
             "src/core/qelapsedtimer.rs",
             "src/core/qeventloop.rs",

@@ -330,9 +330,8 @@ fn qml_module_init_key(module_uri: &QmlUri) -> String {
 ///
 /// ```no_run
 /// use cxx_qt_build::CxxQtBuilder;
-/// use std::collections::BTreeSet;
 ///
-/// CxxQtBuilder::new(BTreeSet::new())
+/// CxxQtBuilder::new([""])
 ///     .file("src/lib.rs")
 ///     .build();
 /// ```
@@ -375,7 +374,11 @@ pub struct CxxQtBuilder {
 
 impl CxxQtBuilder {
     /// Create a new builder
-    pub fn new(mut qt_modules: BTreeSet<String>) -> Self {
+    pub fn new<M>(qt_modules: M) -> Self
+    where
+        M: IntoIterator<Item: ToString>,
+    {
+        let mut qt_modules: BTreeSet<_> = qt_modules.into_iter().map(|m| m.to_string()).collect();
         // Add any Qt modules from CMake
         if let Some(modules) = qt_modules_import() {
             qt_modules.extend(
@@ -435,15 +438,18 @@ impl CxxQtBuilder {
     /// ```no_run
     /// use cxx_qt_build::{CxxQtBuilder, QmlModule};
     ///
-    /// CxxQtBuilder::new_with_qml_module(None,
+    /// CxxQtBuilder::new_with_qml_module([""],
     ///      QmlModule::new("com.kdab.cxx_qt.demo").qml_files(["qml/main.qml"]))
     ///     .files(["src/cxxqt_object.rs"])
     ///     .build();
     /// ```
     ///
     /// Note: This will automatically add the `Qml` Qt module to the build.
-    pub fn new_with_qml_module(qt_modules: Option<BTreeSet<String>>, module: QmlModule) -> Self {
-        let mut qt_modules = qt_modules.unwrap_or_default();
+    pub fn new_with_qml_module<M>(qt_modules: M, module: QmlModule) -> Self
+    where
+        M: IntoIterator<Item: ToString>,
+    {
+        let mut qt_modules: BTreeSet<_> = qt_modules.into_iter().map(|m| m.to_string()).collect();
         qt_modules.insert("Qml".to_owned());
 
         let mut builder = Self::new(qt_modules);
@@ -544,8 +550,7 @@ impl CxxQtBuilder {
     /// with [Qt's resource system](https://doc.qt.io/qt-6/resources.html).
     /// ```no_run
     /// # use cxx_qt_build::CxxQtBuilder;
-    /// # use std::collections::BTreeSet;
-    /// CxxQtBuilder::new(BTreeSet::new())
+    /// CxxQtBuilder::new([""])
     ///     .file("src/cxxqt_module.rs")
     ///     .qrc("src/my_resources.qrc")
     ///     .build();
@@ -575,8 +580,7 @@ impl CxxQtBuilder {
     ///
     /// ```no_run
     /// # use cxx_qt_build::CxxQtBuilder;
-    /// # use std::collections::BTreeSet;
-    /// CxxQtBuilder::new(BTreeSet::new())
+    /// CxxQtBuilder::new([""])
     ///     .qrc_resources(["images/image.png", "images/logo.png"])
     ///     .build();
     /// ```
@@ -612,9 +616,8 @@ impl CxxQtBuilder {
     ///
     /// ```no_run
     /// # use cxx_qt_build::CxxQtBuilder;
-    /// # use std::collections::BTreeSet;
     ///
-    /// CxxQtBuilder::new(BTreeSet::new())
+    /// CxxQtBuilder::new([""])
     ///     .cpp_file("./test.h")
     ///     .build();
     /// ```
@@ -628,9 +631,8 @@ impl CxxQtBuilder {
     ///
     /// ```no_run
     /// # use cxx_qt_build::CxxQtBuilder;
-    /// # use std::collections::BTreeSet;
     ///
-    /// CxxQtBuilder::new(BTreeSet::new())
+    /// CxxQtBuilder::new([""])
     ///     .cpp_files(["src/connection.cpp", "src/test.cpp"])
     ///     .build();
     /// ```
@@ -650,10 +652,9 @@ impl CxxQtBuilder {
     ///
     /// ```no_run
     /// # use cxx_qt_build::CxxQtBuilder;
-    /// # use std::collections::BTreeSet;
     ///
     /// unsafe {
-    /// CxxQtBuilder::new(BTreeSet::new())
+    /// CxxQtBuilder::new([""])
     ///     .file("src/lib.rs")
     ///     .cc_builder(|cc| {
     ///         cc.flag_if_supported("-Wall");

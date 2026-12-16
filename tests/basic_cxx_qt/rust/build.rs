@@ -4,10 +4,9 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use cxx_qt_build::CxxQtBuilder;
-use std::collections::BTreeSet;
 
 fn main() {
-    CxxQtBuilder::new(BTreeSet::new())
+    CxxQtBuilder::new([""])
         .file("src/cfgs.rs")
         .file("src/empty.rs")
         .file("src/data.rs")

@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use cxx_qt_build::CxxQtBuilder;
-use std::{collections::BTreeSet, path::PathBuf};
+use std::path::PathBuf;
 fn qt_gui_enabled() -> bool {
     std::env::var("CARGO_FEATURE_QT_GUI").is_ok()
 }
@@ -52,20 +52,20 @@ fn write_definitions_header() {
 fn main() {
     write_definitions_header();
 
-    let mut qt_modules = BTreeSet::new();
+    let mut qt_modules = Vec::new();
     if qt_gui_enabled() {
-        qt_modules.insert("Gui".to_owned());
+        qt_modules.push(&"Gui");
     }
     if qt_qml_enabled() {
-        qt_modules.insert("Qml".to_owned());
+        qt_modules.push(&"Qml");
     }
 
     if qt_quickcontrols_enabled() {
-        qt_modules.insert("QuickControls2".to_owned());
+        qt_modules.push(&"QuickControls2");
     }
 
     let qtbuild =
-        qt_build_utils::QtBuild::new(qt_modules.clone()).expect("Could not find Qt installation");
+        qt_build_utils::QtBuild::new(&qt_modules).expect("Could not find Qt installation");
 
     let emscripten_targeted = match std::env::var("CARGO_CFG_TARGET_OS") {
         Ok(val) => val == "emscripten",

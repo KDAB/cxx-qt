@@ -4,10 +4,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use cxx_qt_build::CxxQtBuilder;
-use std::collections::BTreeSet;
 
 fn main() {
-    CxxQtBuilder::new(BTreeSet::new())
+    CxxQtBuilder::new([""])
         .crate_include_root(Some("include".to_owned()))
         .files(["src/connection.rs", "src/qobject.rs"])
         .cpp_files(["src/connection.cpp"])

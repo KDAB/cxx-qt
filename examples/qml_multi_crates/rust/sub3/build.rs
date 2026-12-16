@@ -10,7 +10,7 @@ fn main() {
     // no Rust QML components.
     // This allows distributing pure QML modules as Rust crates! 🚢🦀
     CxxQtBuilder::new_with_qml_module(
-        None,
+        [""],
         QmlModule::new("com.kdab.cxx_qt.demo.sub3")
             .qml_file("qml/RedRect.qml")
             .qml_file(QmlFile::from("qml/Singleton.qml").singleton(true)),
