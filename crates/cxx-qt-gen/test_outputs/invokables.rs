@@ -205,6 +205,7 @@ mod ffi {
         ) -> CxxQtConstructorArgumentsMyObject0<'a>;
         #[namespace = "cxx_qt::my_object::cxx_qt_MyObject"]
         #[cxx_name = "newRs0"]
+        #[allow(clippy::unnecessary_box_returns)]
         unsafe fn new_rs_MyObject_0<'a>(
             args: CxxQtConstructorNewArgumentsMyObject0<'a>,
         ) -> Box<MyObjectRust>;
@@ -249,6 +250,7 @@ mod ffi {
         fn route_arguments_MyObject_1() -> CxxQtConstructorArgumentsMyObject1;
         #[namespace = "cxx_qt::my_object::cxx_qt_MyObject"]
         #[cxx_name = "newRs1"]
+        #[allow(clippy::unnecessary_box_returns)]
         fn new_rs_MyObject_1(args: CxxQtConstructorNewArgumentsMyObject1) -> Box<MyObjectRust>;
         #[namespace = "cxx_qt::my_object::cxx_qt_MyObject"]
         #[cxx_name = "initialize1"]

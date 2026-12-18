@@ -78,6 +78,7 @@ mod inheritance {
     extern "Rust" {
         #[cxx_name = "createRs"]
         #[namespace = "cxx_qt_MyObject"]
+        #[allow(clippy::unnecessary_box_returns)]
         fn create_rs_MyObjectRust() -> Box<MyObjectRust>;
     }
     unsafe extern "C++" {

@@ -188,6 +188,7 @@ mod ffi {
     extern "Rust" {
         #[cxx_name = "createRs"]
         #[namespace = "cxx_qt_QObjectEnabled"]
+        #[allow(clippy::unnecessary_box_returns)]
         #[cfg(enabled)]
         fn create_rs_QObjectEnabledRust() -> Box<QObjectEnabledRust>;
     }
@@ -377,6 +378,7 @@ mod ffi {
     extern "Rust" {
         #[cxx_name = "createRs"]
         #[namespace = "cxx_qt_QObjectDisabled"]
+        #[allow(clippy::unnecessary_box_returns)]
         #[cfg(not(enabled))]
         fn create_rs_QObjectDisabledRust() -> Box<QObjectDisabledRust>;
     }

@@ -15,7 +15,7 @@ use crate::{
     naming::{rust::syn_type_cxx_bridge_to_qualified, Name, TypeNames},
     parser::signals::ParsedSignal,
 };
-use proc_macro2::TokenStream;
+use proc_macro2::{Span, TokenStream};
 use quote::{quote, quote_spanned};
 use syn::spanned::Spanned;
 use syn::{parse_quote, parse_quote_spanned, FnArg, Ident, Result, Type};
@@ -137,9 +137,14 @@ pub fn generate_rust_signal(
         });
     }
 
+    // The helpers below are internal to CXX-Qt. Their span resolves at the call site, so rustc and
+    // clippy treat them as code from a macro rather than code the user wrote and don't lint them, but
+    // it is located at the signal, so errors in them are still reported at the signal.
+    let helper_span = Span::call_site().located_at(span);
+
     cxx_mod_contents.extend(vec![
         parse_quote_spanned! {
-            span=>
+            helper_span=>
             #(#cfgs)*
             unsafe extern "C++" {
                 #[doc(hidden)]
@@ -153,7 +158,7 @@ pub fn generate_rust_signal(
             }
         },
         parse_quote_spanned! {
-            span=>
+            helper_span=>
             #[namespace = #namespace_str]
             #(#cfgs)*
             extern "Rust" {
@@ -208,13 +213,13 @@ pub fn generate_rust_signal(
                 }
             },
             parse_quote_spanned! {
-                span =>
+                helper_span=>
                 #(#cfgs)*
                 #[doc(hidden)]
                 pub struct #closure_struct {}
             },
             parse_quote_spanned! {
-                span =>
+                helper_span=>
                 #(#cfgs)*
                 impl cxx_qt::signalhandler::CxxQtSignalHandlerClosure for #closure_struct {
                     type Id = cxx::type_id!(#signal_handler_alias_namespaced_str);
@@ -222,12 +227,12 @@ pub fn generate_rust_signal(
                 }
             },
             parse_quote_spanned! {
-                span =>
+                helper_span=>
                 #(#cfgs)*
                 use core::mem::drop as #signal_handler_drop;
             },
             parse_quote_spanned! {
-                span =>
+                helper_span=>
                 #(#cfgs)*
                 #(#allows)*
                 fn #signal_handler_call(
@@ -239,12 +244,12 @@ pub fn generate_rust_signal(
                 }
             },
             parse_quote_spanned! {
-                span =>
+                helper_span=>
                 #(#cfgs)*
                 cxx_qt::static_assertions::assert_eq_align!(cxx_qt::signalhandler::CxxQtSignalHandler<#closure_struct>, usize);
             },
             parse_quote_spanned! {
-                span =>
+                helper_span=>
                 #(#cfgs)*
                 cxx_qt::static_assertions::assert_eq_size!(cxx_qt::signalhandler::CxxQtSignalHandler<#closure_struct>, [usize; 2]);
             },
@@ -285,7 +290,7 @@ mod tests {
     use crate::generator::naming::qobject::tests::create_qobjectname;
     use crate::parser::method::MethodFields;
     use crate::tests::assert_tokens_eq;
-    use quote::{format_ident, quote};
+    use quote::{format_ident, quote, ToTokens};
     use syn::{parse_quote, ForeignItemFn, Item};
 
     fn common_asserts(cxx_mod_contents: &Vec<Item>, cxx_qt_mod_contents: &Vec<Item>) {
@@ -445,6 +450,38 @@ mod tests {
             &generated.cxx_mod_contents[1..].into(),
             &generated.cxx_qt_mod_contents,
         );
+    }
+
+    #[test]
+    fn test_generate_rust_signal_helpers_located_at_signal() {
+        // Parse the signal from a string, so that its tokens point at source code like the tokens
+        // of a bridge do. Outside of a procedural macro a span has no hygiene, so this only checks
+        // that the helpers are located at the signal, which is where errors in them are reported.
+        let method: ForeignItemFn = syn::parse_str("fn ready(self: Pin<&mut MyObject>);").unwrap();
+        let qsignal = ParsedSignal::mock(&method);
+        let qobject_names = create_qobjectname();
+
+        let generated =
+            generate_rust_signals(&[&qsignal], &qobject_names, &TypeNames::mock()).unwrap();
+        assert_eq!(generated.cxx_mod_contents.len(), 3);
+        assert_eq!(generated.cxx_qt_mod_contents.len(), 8);
+
+        let signal_text = method.span().source_text();
+        assert!(signal_text.is_some());
+        // The first token of each helper is written by the generator rather than taken from the
+        // signal, so it has the span the helper is generated with.
+        for item in generated.cxx_mod_contents[1..]
+            .iter()
+            .chain(&generated.cxx_qt_mod_contents[2..])
+        {
+            let first = item.to_token_stream().into_iter().next().unwrap();
+            assert_eq!(
+                first.span().source_text(),
+                signal_text,
+                "{}",
+                item.to_token_stream()
+            );
+        }
     }
 
     #[test]
