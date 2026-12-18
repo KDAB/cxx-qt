@@ -79,6 +79,7 @@ fn generate_default_constructor(
         extern "Rust" {
             #[cxx_name = "createRs"]
             #[namespace = #namespace_internals]
+            #[allow(clippy::unnecessary_box_returns)]
             #(#cfgs)*
             fn #create_rs_ident() -> Box<#rust_struct_ident>;
         }
@@ -396,6 +397,7 @@ pub fn generate(
 
                     #[namespace = #namespace_internals]
                     #[cxx_name = #new_cxx]
+                    #[allow(clippy::unnecessary_box_returns)]
                     #new_safety fn #new_rust #new_lifetime (args: #new_arguments_rust #new_lifetime) -> Box<#rust_struct_name_rust>;
 
                     #[namespace = #namespace_internals]
@@ -521,6 +523,7 @@ mod tests {
                 extern "Rust" {
                     #[cxx_name="createRs"]
                     #[namespace="qobject::cxx_qt_MyObject"]
+                    #[allow(clippy::unnecessary_box_returns)]
                     fn create_rs_MyObjectRust() -> Box<MyObjectRust>;
                 }
             },
@@ -604,6 +607,7 @@ mod tests {
 
                     #namespace_attr
                     #[cxx_name = "newRs0"]
+                    #[allow(clippy::unnecessary_box_returns)]
                     fn new_rs_MyObject_0(args: CxxQtConstructorNewArgumentsMyObject0) -> Box<MyObjectRust>;
 
                     #namespace_attr
@@ -738,6 +742,7 @@ mod tests {
 
                     #namespace_attr
                     #[cxx_name = "newRs1"]
+                    #[allow(clippy::unnecessary_box_returns)]
                     fn new_rs_MyObject_1(args: CxxQtConstructorNewArgumentsMyObject1) -> Box<MyObjectRust>;
 
                     #namespace_attr
