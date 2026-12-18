@@ -8,7 +8,7 @@ mod checksum;
 mod download;
 mod extract;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::DirEntry;
 use std::path::{Path, PathBuf};
 
@@ -133,18 +133,22 @@ impl TryFrom<semver::Version> for QtInstallationQtMinimal {
 }
 
 impl QtInstallation for QtInstallationQtMinimal {
-    fn framework_paths(&self, qt_modules: &[String]) -> Vec<PathBuf> {
+    fn framework_paths(&self, qt_modules: &BTreeSet<String>) -> Vec<PathBuf> {
         let path_lib = self.path_qt.join("lib");
         super::shared::framework_paths_for_qt_modules(qt_modules, path_lib)
     }
 
-    fn include_paths(&self, qt_modules: &[String]) -> Vec<PathBuf> {
+    fn include_paths(&self, qt_modules: &BTreeSet<String>) -> Vec<PathBuf> {
         let path_include = self.path_qt.join("include");
         let path_lib = self.path_qt.join("lib");
         super::shared::include_paths_for_qt_modules(qt_modules, path_include, path_lib)
     }
 
-    fn link_modules(&self, builder: &mut cc::Build, qt_modules: &[String]) -> HashSet<PathBuf> {
+    fn link_modules(
+        &self,
+        builder: &mut cc::Build,
+        qt_modules: &BTreeSet<String>,
+    ) -> HashSet<PathBuf> {
         let path_frameworks = self.framework_paths(qt_modules);
         let path_lib = self.path_qt.join("lib");
         let path_prefix = self.path_qt.clone();

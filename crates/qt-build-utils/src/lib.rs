@@ -57,7 +57,7 @@ pub use tool::{
 mod utils;
 
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     env,
     ffi::{OsStr, OsString},
     fs::File,
@@ -94,15 +94,11 @@ pub struct QmlModuleRegistrationFiles {
 
 /// Helper for build.rs scripts using Qt
 /// ```
-/// let qt_modules = vec!["Core", "Gui"]
-///     .iter()
-///     .map(|m| String::from(*m))
-///     .collect();
-/// let qtbuild = qt_build_utils::QtBuild::new(qt_modules).expect("Could not find Qt installation");
+/// let qtbuild = qt_build_utils::QtBuild::new(["Core", "Gui"]).expect("Could not find Qt installation");
 /// ```
 pub struct QtBuild {
     qt_installation: Box<dyn QtInstallation>,
-    qt_modules: Vec<String>,
+    qt_modules: BTreeSet<String>,
     autorcc_options: Vec<OsString>,
 }
 
@@ -110,7 +106,10 @@ impl QtBuild {
     /// Create a [QtBuild] automatically determining the [QtInstallation] depending on enable features
     /// and specify which Qt modules you are linking, ommitting the `Qt` prefix (`"Core"`
     /// rather than `"QtCore"`).
-    pub fn new(qt_modules: Vec<String>) -> anyhow::Result<Self> {
+    pub fn new<M>(qt_modules: M) -> anyhow::Result<Self>
+    where
+        M: IntoIterator<Item: ToString>,
+    {
         let find_qt_installation = || -> anyhow::Result<Box<dyn QtInstallation>> {
             // If QMAKE env var is set then try this first
             //
@@ -222,12 +221,20 @@ impl QtBuild {
 
     /// Create a [QtBuild] using the given [QtInstallation] and specify which
     /// Qt modules you are linking, ommitting the `Qt` prefix (`"Core"` rather than `"QtCore"`).
-    pub fn with_installation(
-        qt_installation: Box<dyn QtInstallation>,
-        mut qt_modules: Vec<String>,
-    ) -> Self {
+    pub fn with_installation<M>(qt_installation: Box<dyn QtInstallation>, qt_modules: M) -> Self
+    where
+        M: IntoIterator<Item: ToString>,
+    {
+        // The type of the qt_modules parameter is generic for a more convenient API,
+        // but stored internally as a BTreeSet to sort and deduplicate the modules so
+        // builds are reproducible.
+        let mut qt_modules: BTreeSet<_> = qt_modules
+            .into_iter()
+            .map(|m| m.to_string())
+            .filter(|m| !m.is_empty())
+            .collect();
         if qt_modules.is_empty() {
-            qt_modules.push("Core".to_owned());
+            qt_modules.insert("Core".to_owned());
         }
 
         Self {
@@ -476,5 +483,10 @@ impl QtBuild {
     /// Create a [QtToolQtPaths] for this [QtBuild]
     pub fn qtpaths(&self) -> QtToolQtPaths {
         QtToolQtPaths::new(self.qt_installation.as_ref())
+    }
+
+    /// The Qt modules to link
+    pub fn qt_modules(&self) -> &BTreeSet<String> {
+        &self.qt_modules
     }
 }

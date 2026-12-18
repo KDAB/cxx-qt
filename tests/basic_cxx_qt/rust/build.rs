@@ -6,7 +6,7 @@
 use cxx_qt_build::CxxQtBuilder;
 
 fn main() {
-    CxxQtBuilder::new()
+    CxxQtBuilder::new([""])
         .file("src/cfgs.rs")
         .file("src/empty.rs")
         .file("src/data.rs")

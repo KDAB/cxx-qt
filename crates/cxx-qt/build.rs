@@ -6,7 +6,7 @@
 use cxx_qt_build::CxxQtBuilder;
 
 fn main() {
-    CxxQtBuilder::new()
+    CxxQtBuilder::new([""])
         .crate_include_root(Some("include".to_owned()))
         .files(["src/connection.rs", "src/qobject.rs"])
         .cpp_files(["src/connection.cpp"])

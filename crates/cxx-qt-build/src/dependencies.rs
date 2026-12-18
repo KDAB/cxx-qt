@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use std::path::PathBuf;
+use std::{collections::BTreeSet, path::PathBuf};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 /// This struct is used by cxx-qt-build internally to propagate data through to downstream
@@ -15,7 +15,7 @@ use std::path::PathBuf;
 pub(crate) struct Manifest {
     pub(crate) name: String,
     pub(crate) link_name: String,
-    pub(crate) qt_modules: Vec<String>,
+    pub(crate) qt_modules: BTreeSet<String>,
     pub(crate) initializers: Vec<qt_build_utils::Initializer>,
     pub(crate) exported_include_prefixes: Vec<String>,
 }

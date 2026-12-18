@@ -8,7 +8,8 @@
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 
 fn main() {
-    CxxQtBuilder::new_qml_module(
+    CxxQtBuilder::new_with_qml_module(
+        ["Quick"],
         QmlModule::new("com.kdab.cxx_qt.demo")
             .qml_files([
                 "../qml/main.qml",
@@ -57,9 +58,6 @@ fn main() {
         "../cpp/custom_object.h",
         "../cpp/external_qobject.h",
     ])
-    // Ensure that Quick module is linked, so that cargo test can work.
-    // In a CMake project this isn't required as the linking happens in CMake.
-    .qt_module("Quick")
     // Import a Qt resource file
     .qrc("../qml/images/images.qrc")
     // Import an image directly via a .qrc_resoures() call

@@ -44,9 +44,7 @@ fn main() {
 
     println!("cargo::rerun-if-changed=src/assertion_utils.h");
 
-    CxxQtBuilder::new()
-        .qt_module("Gui")
-        .qt_module("Widgets")
+    CxxQtBuilder::new(["Gui", "Widgets"])
         .files([
             "src/core/qelapsedtimer.rs",
             "src/core/qeventloop.rs",
