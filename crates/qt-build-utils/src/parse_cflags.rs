@@ -12,7 +12,7 @@ use std::{collections::HashSet, env, path::PathBuf};
 
 /// Extract the &str to pass to cargo::rustc-link-lib from a filename (just the file name, not including directories)
 /// using target-specific logic.
-fn extract_lib_from_filename<'a>(target: &str, filename: &'a str) -> Option<&'a str> {
+pub(crate) fn extract_lib_from_filename<'a>(target: &str, filename: &'a str) -> Option<&'a str> {
     fn test_suffixes<'b>(filename: &'b str, suffixes: &[&str]) -> Option<&'b str> {
         for suffix in suffixes {
             if let Some(lib_basename) = filename.strip_suffix(suffix) {
@@ -65,17 +65,6 @@ fn extract_lib_from_filename<'a>(target: &str, filename: &'a str) -> Option<&'a 
             None
         }
     }
-}
-
-/// Tests whether a file is an object file to be linked.
-fn is_object_file(path: &std::path::Path) -> bool {
-    let Some(ext_os) = path.extension() else {
-        return false;
-    };
-    let Some(ext) = ext_os.to_str() else {
-        return false;
-    };
-    ext == "o" || ext == "obj"
 }
 
 /// Split link_args produced by pkg-config --cflags and / or --libs into separate flags.
@@ -185,7 +174,7 @@ pub(crate) fn parse_libs_cflags(link_args: &[u8]) -> HashSet<PathBuf> {
                     if let (Some(dir), Some(file_name), Ok(target)) =
                         (path.parent(), path.file_name(), &target)
                     {
-                        if is_object_file(path) {
+                        if crate::utils::is_object_file(path) {
                             object_files.insert(path.to_path_buf());
                             // TODO: uncomment below line and delete above line when link-arg is stabilized.
                             // https://github.com/rust-lang/rust/issues/99427#issuecomment-7292679535

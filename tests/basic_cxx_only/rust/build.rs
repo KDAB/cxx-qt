@@ -6,7 +6,7 @@
 use cxx_qt_build::CxxQtBuilder;
 
 fn main() {
-    CxxQtBuilder::new()
+    CxxQtBuilder::new([""])
         .file("src/lib.rs")
         .include_dir("../cpp")
         // cxx_test.cpp need to be compiled by cargo rather than CMakeLists.txt,
