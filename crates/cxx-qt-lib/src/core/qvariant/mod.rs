@@ -76,11 +76,16 @@ pub struct QVariant {
     ///
     /// Qt5 `QVariant` has one member, which contains three `uint`s (but they are optimised to a size of 8) and a union
     /// Qt6 `QVariant` has one member, which contains three pointers and a union (pointer largest)
+    ///
+    /// On non-Windows 32-bit x86, `double` is 4-byte aligned, so `QVariant` is 16 bytes;
+    /// on 32-bit Windows, `double` is 8-byte aligned, so `QVariant` is 24 bytes.
     _data: MaybeUninit<f64>,
 
     #[cfg(cxxqt_qt_version_major = "5")]
     _space: MaybeUninit<u32>,
-    #[cfg(cxxqt_qt_version_major = "6")]
+    #[cfg(all(cxxqt_qt_version_major = "6", target_arch = "x86", not(target_os = "windows")))]
+    _space: MaybeUninit<[usize; 2]>,
+    #[cfg(all(cxxqt_qt_version_major = "6", any(not(target_arch = "x86"), target_os = "windows")))]
     _space: MaybeUninit<[usize; 3]>,
 }
 
