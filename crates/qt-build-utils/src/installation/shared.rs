@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 use std::{
-    collections::HashSet,
+    collections::{BTreeSet, HashSet},
     path::{Path, PathBuf},
 };
 
@@ -35,7 +35,7 @@ pub(crate) fn find_prl_for_qt_module(
 }
 
 pub(crate) fn framework_paths_for_qt_modules(
-    _qt_modules: &[String],
+    _qt_modules: &BTreeSet<String>,
     path_lib: impl AsRef<Path>,
 ) -> Vec<PathBuf> {
     let path_lib = path_lib.as_ref();
@@ -51,7 +51,7 @@ pub(crate) fn framework_paths_for_qt_modules(
 }
 
 pub(crate) fn include_paths_for_qt_modules(
-    qt_modules: &[String],
+    qt_modules: &BTreeSet<String>,
     path_include: impl AsRef<Path>,
     path_lib: impl AsRef<Path>,
 ) -> Vec<PathBuf> {
@@ -134,18 +134,17 @@ fn link_qt_module_prl(
 }
 
 pub(crate) fn link_for_qt_modules(
-    builder: &mut cc::Build,
-    qt_modules: &[String],
+    qt_modules: &BTreeSet<String>,
     path_frameworks: Vec<PathBuf>,
     path_lib: impl AsRef<Path>,
     path_prefix: impl AsRef<Path>,
     path_plugins: impl AsRef<Path>,
     qt_version: semver::Version,
-) -> HashSet<PathBuf> {
+) -> BTreeSet<PathBuf> {
     let path_lib = path_lib.as_ref();
     let path_prefix = path_prefix.as_ref();
     let path_plugins = path_plugins.as_ref();
-    let mut object_files = HashSet::new();
+    let mut object_files = BTreeSet::new();
     println!("cargo::rustc-link-search={}", path_lib.display());
 
     // Add the QT_INSTALL_LIBS as a framework link search path as well
@@ -164,7 +163,6 @@ pub(crate) fn link_for_qt_modules(
 
         // Ensure that any framework paths are set to -F
         for framework_path in path_frameworks {
-            builder.flag_if_supported(format!("-F{}", framework_path.display()));
             // Also set the -rpath otherwise frameworks can not be found at runtime
             println!(
                 "cargo::rustc-link-arg=-Wl,-rpath,{}",

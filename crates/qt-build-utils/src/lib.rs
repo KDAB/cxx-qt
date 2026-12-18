@@ -54,10 +54,10 @@ pub use tool::{
     QtToolMoc, QtToolQmlCacheGen, QtToolQmlTypeRegistrar, QtToolQtPaths, QtToolRcc,
 };
 
-mod utils;
+pub mod utils;
 
 use std::{
-    collections::HashSet,
+    collections::BTreeSet,
     env,
     ffi::{OsStr, OsString},
     fs::File,
@@ -94,15 +94,11 @@ pub struct QmlModuleRegistrationFiles {
 
 /// Helper for build.rs scripts using Qt
 /// ```
-/// let qt_modules = vec!["Core", "Gui"]
-///     .iter()
-///     .map(|m| String::from(*m))
-///     .collect();
-/// let qtbuild = qt_build_utils::QtBuild::new(qt_modules).expect("Could not find Qt installation");
+/// let qtbuild = qt_build_utils::QtBuild::new(["Core", "Gui"]).expect("Could not find Qt installation");
 /// ```
 pub struct QtBuild {
     qt_installation: Box<dyn QtInstallation>,
-    qt_modules: Vec<String>,
+    qt_modules: BTreeSet<String>,
     autorcc_options: Vec<OsString>,
 }
 
@@ -110,7 +106,10 @@ impl QtBuild {
     /// Create a [QtBuild] automatically determining the [QtInstallation] depending on enable features
     /// and specify which Qt modules you are linking, ommitting the `Qt` prefix (`"Core"`
     /// rather than `"QtCore"`).
-    pub fn new(qt_modules: Vec<String>) -> anyhow::Result<Self> {
+    pub fn new<M>(qt_modules: M) -> anyhow::Result<Self>
+    where
+        M: IntoIterator<Item: ToString>,
+    {
         let find_qt_installation = || -> anyhow::Result<Box<dyn QtInstallation>> {
             // If QMAKE env var is set then try this first
             //
@@ -222,12 +221,20 @@ impl QtBuild {
 
     /// Create a [QtBuild] using the given [QtInstallation] and specify which
     /// Qt modules you are linking, ommitting the `Qt` prefix (`"Core"` rather than `"QtCore"`).
-    pub fn with_installation(
-        qt_installation: Box<dyn QtInstallation>,
-        mut qt_modules: Vec<String>,
-    ) -> Self {
+    pub fn with_installation<M>(qt_installation: Box<dyn QtInstallation>, qt_modules: M) -> Self
+    where
+        M: IntoIterator<Item: ToString>,
+    {
+        // The type of the qt_modules parameter is generic for a more convenient API,
+        // but stored internally as a BTreeSet to sort and deduplicate the modules so
+        // builds are reproducible.
+        let mut qt_modules: BTreeSet<_> = qt_modules
+            .into_iter()
+            .map(|m| m.to_string())
+            .filter(|m| !m.is_empty())
+            .collect();
         if qt_modules.is_empty() {
-            qt_modules.push("Core".to_owned());
+            qt_modules.insert("Core".to_owned());
         }
 
         Self {
@@ -247,8 +254,8 @@ impl QtBuild {
     }
 
     /// Tell Cargo to link each Qt module.
-    pub fn cargo_link_libraries(&self, builder: &mut cc::Build) -> HashSet<PathBuf> {
-        self.qt_installation.link_modules(builder, &self.qt_modules)
+    pub fn cargo_link_libraries(&self) -> BTreeSet<PathBuf> {
+        self.qt_installation.link_modules(&self.qt_modules)
     }
 
     /// Get the frmaework paths for Qt. This is intended to be passed to whichever tool
@@ -476,5 +483,41 @@ impl QtBuild {
     /// Create a [QtToolQtPaths] for this [QtBuild]
     pub fn qtpaths(&self) -> QtToolQtPaths {
         QtToolQtPaths::new(self.qt_installation.as_ref())
+    }
+
+    /// The Qt modules to link
+    pub fn qt_modules(&self) -> &BTreeSet<String> {
+        &self.qt_modules
+    }
+
+    /// Create a new [cc::Build] setup to compile C++ code that links to Qt
+    pub fn new_cc_builder(&self) -> cc::Build {
+        let mut builder = cc::Build::new();
+        builder.cpp(true);
+        builder.std("c++17");
+        // MSVC
+        builder.flag_if_supported("/Zc:__cplusplus");
+        builder.flag_if_supported("/permissive-");
+        builder.flag_if_supported("/bigobj");
+        // MinGW requires big-obj otherwise debug builds fail
+        builder.flag_if_supported("-Wa,-mbig-obj");
+
+        for include_path in self.include_paths() {
+            builder.include(include_path);
+        }
+
+        for framework_path in self.framework_paths() {
+            builder.flag_if_supported(format!("-F{}", framework_path.display()));
+        }
+
+        if !utils::is_debug() {
+            // Make sure QT_NO_DEBUG is set appropriately.
+            // This is especially important when building dynamic QML modules under windows, where
+            // we always link against the release mode Qt.
+            // Q_PLUGIN_METADATA will otherwise report that the plugin was built in debug mode and
+            // the main binary will refuse to load it.
+            builder.define("QT_NO_DEBUG", None);
+        }
+        builder
     }
 }

@@ -331,7 +331,7 @@ fn qml_module_init_key(module_uri: &QmlUri) -> String {
 /// ```no_run
 /// use cxx_qt_build::CxxQtBuilder;
 ///
-/// CxxQtBuilder::new()
+/// CxxQtBuilder::new([""])
 ///     .file("src/lib.rs")
 ///     .build();
 /// ```
@@ -357,14 +357,14 @@ fn qml_module_init_key(module_uri: &QmlUri) -> String {
 ///
 /// Note: The exact output format in the `CXX_QT_EXPORT_DIR` is unstable and may change with future
 /// releases, so treat this as an experimental feature.
-#[derive(Default)]
 pub struct CxxQtBuilder {
     rust_sources: Vec<PathBuf>,
     cpp_files: Vec<CppFile>,
     qrc_files: Vec<PathBuf>,
     qrc_resources: Vec<QResources>,
     init_files: Vec<qt_build_utils::Initializer>,
-    qt_modules: HashSet<String>,
+    qt_build: qt_build_utils::QtBuild,
+    dependencies: Vec<Dependency>,
     qml_module: Option<QmlModule>,
     cc_builder: cc::Build,
     include_prefix: String,
@@ -374,9 +374,11 @@ pub struct CxxQtBuilder {
 
 impl CxxQtBuilder {
     /// Create a new builder
-    pub fn new() -> Self {
-        let mut qt_modules = HashSet::new();
-
+    pub fn new<M>(qt_modules: M) -> Self
+    where
+        M: IntoIterator<Item: ToString>,
+    {
+        let mut qt_modules: BTreeSet<_> = qt_modules.into_iter().map(|m| m.to_string()).collect();
         // Add any Qt modules from CMake
         if let Some(modules) = qt_modules_import() {
             qt_modules.extend(
@@ -400,15 +402,26 @@ impl CxxQtBuilder {
             qt_modules.insert("Core".to_owned());
         }
 
+        let dependencies = Dependency::find_all();
+        for dependency in &dependencies {
+            qt_modules.extend(dependency.manifest.qt_modules.iter().cloned());
+        }
+
+        let qt_build =
+            qt_build_utils::QtBuild::new(qt_modules).expect("Could not find Qt installation");
+
+        let cc_builder = qt_build.new_cc_builder();
+
         Self {
             rust_sources: vec![],
             cpp_files: vec![],
             qrc_files: vec![],
             qrc_resources: vec![],
             init_files: vec![],
-            qt_modules,
+            qt_build,
+            dependencies,
             qml_module: None,
-            cc_builder: cc::Build::new(),
+            cc_builder,
             include_prefix: crate_name(),
             crate_include_root: Some(String::new()),
             additional_include_dirs: vec![],
@@ -427,16 +440,23 @@ impl CxxQtBuilder {
     /// ```no_run
     /// use cxx_qt_build::{CxxQtBuilder, QmlModule};
     ///
-    /// CxxQtBuilder::new_qml_module(QmlModule::new("com.kdab.cxx_qt.demo").qml_files(["qml/main.qml"]))
+    /// CxxQtBuilder::new_with_qml_module([""],
+    ///      QmlModule::new("com.kdab.cxx_qt.demo").qml_files(["qml/main.qml"]))
     ///     .files(["src/cxxqt_object.rs"])
     ///     .build();
     /// ```
     ///
-    /// Note: This will automatically add the `Qml` Qt module to the build (see [Self::qt_module]).
-    pub fn new_qml_module(module: QmlModule) -> Self {
-        let mut builder = Self::new();
+    /// Note: This will automatically add the `Qml` Qt module to the build.
+    pub fn new_with_qml_module<M>(qt_modules: M, module: QmlModule) -> Self
+    where
+        M: IntoIterator<Item: ToString>,
+    {
+        let mut qt_modules: BTreeSet<_> = qt_modules.into_iter().map(|m| m.to_string()).collect();
+        qt_modules.insert("Qml".to_owned());
+
+        let mut builder = Self::new(qt_modules);
         builder.qml_module = Some(module);
-        builder.qt_module("Qml")
+        builder
     }
 
     /// Specify rust file paths to parse through the cxx-qt macro
@@ -532,7 +552,7 @@ impl CxxQtBuilder {
     /// with [Qt's resource system](https://doc.qt.io/qt-6/resources.html).
     /// ```no_run
     /// # use cxx_qt_build::CxxQtBuilder;
-    /// CxxQtBuilder::new()
+    /// CxxQtBuilder::new([""])
     ///     .file("src/cxxqt_module.rs")
     ///     .qrc("src/my_resources.qrc")
     ///     .build();
@@ -562,7 +582,7 @@ impl CxxQtBuilder {
     ///
     /// ```no_run
     /// # use cxx_qt_build::CxxQtBuilder;
-    /// CxxQtBuilder::new()
+    /// CxxQtBuilder::new([""])
     ///     .qrc_resources(["images/image.png", "images/logo.png"])
     ///     .build();
     /// ```
@@ -590,26 +610,6 @@ impl CxxQtBuilder {
         self
     }
 
-    /// Link additional [Qt modules](https://doc.qt.io/qt-6/qtmodules.html).
-    /// Specify their names without the `Qt` prefix, for example `"Widgets"`.
-    /// The `Core` module and any modules from dependencies are linked automatically; there is no need to specify them.
-    ///
-    /// Note that any qt_module you specify here will be enabled for all downstream
-    /// dependencies as well if this crate is exported.
-    /// It is therefore best practice to specify features on your crate that allow downstream users
-    /// to disable any qt modules that are optional.
-    pub fn qt_module(mut self, module: &str) -> Self {
-        // Ensure that CMake and Cargo build.rs are not out of sync
-        if qt_modules_import().is_some() && !self.qt_modules.contains(module) {
-            panic!("Qt module mismatch between cxx-qt-build and CMake!\n\
-                    Qt module '{module}' was not specified in CMake!\n\
-                    When building with CMake, all Qt modules must be specified with the QT_MODULES argument in cxx_qt_import_crate");
-        }
-
-        self.qt_modules.insert(module.to_owned());
-        self
-    }
-
     /// Specify an additional C++ file to compile or run moc on.
     /// This allows building QObject C++ subclasses besides the ones autogenerated by cxx-qt.
     ///
@@ -619,7 +619,7 @@ impl CxxQtBuilder {
     /// ```no_run
     /// # use cxx_qt_build::CxxQtBuilder;
     ///
-    /// CxxQtBuilder::new()
+    /// CxxQtBuilder::new([""])
     ///     .cpp_file("./test.h")
     ///     .build();
     /// ```
@@ -634,7 +634,7 @@ impl CxxQtBuilder {
     /// ```no_run
     /// # use cxx_qt_build::CxxQtBuilder;
     ///
-    /// CxxQtBuilder::new()
+    /// CxxQtBuilder::new([""])
     ///     .cpp_files(["src/connection.cpp", "src/test.cpp"])
     ///     .build();
     /// ```
@@ -656,7 +656,7 @@ impl CxxQtBuilder {
     /// # use cxx_qt_build::CxxQtBuilder;
     ///
     /// unsafe {
-    /// CxxQtBuilder::new()
+    /// CxxQtBuilder::new([""])
     ///     .file("src/lib.rs")
     ///     .cc_builder(|cc| {
     ///         cc.flag_if_supported("-Wall");
@@ -692,7 +692,7 @@ impl CxxQtBuilder {
     // A dependency can specify which of its own include paths it wants to export.
     // Set up each of these exported include paths as symlinks in our own include directory,
     // or deep copy the files if the platform does not support symlinks.
-    fn include_dependency(&mut self, dependency: &Dependency) {
+    fn include_dependency(dependency: &Dependency) {
         let header_root = dir::header_root();
         let dependency_root = dependency.path.join("include");
         for include_prefix in &dependency.manifest.exported_include_prefixes {
@@ -715,45 +715,9 @@ impl CxxQtBuilder {
         }
     }
 
-    fn is_debug() -> bool {
-        Self::is_debug_value(std::env::var("DEBUG").ok().as_deref())
-    }
-
-    /// Whether the value of the `DEBUG` variable of a build script means a debug build.
-    /// Cargo sets it to `false` for a profile without debug info, such as `release`.
-    fn is_debug_value(debug: Option<&str>) -> bool {
-        let debug = debug.unwrap_or("0");
-        debug != "0" && debug != "false" && debug != "none"
-    }
-
-    fn setup_cc_builder(builder: &mut cc::Build, include_paths: &[impl AsRef<Path>]) {
-        // Note, ensure our settings stay in sync across cxx-qt and cxx-qt-lib
-        builder.cpp(true);
-        builder.std("c++17");
-        // MSVC
-        builder.flag_if_supported("/Zc:__cplusplus");
-        builder.flag_if_supported("/permissive-");
-        builder.flag_if_supported("/bigobj");
-        // MinGW requires big-obj otherwise debug builds fail
-        builder.flag_if_supported("-Wa,-mbig-obj");
-
-        for include_path in include_paths {
-            builder.include(include_path);
-        }
-
-        if !Self::is_debug() {
-            // Make sure QT_NO_DEBUG is set appropriately.
-            // This is especially important when building dynamic QML modules under windows, where
-            // we always link against the release mode Qt.
-            // Q_PLUGIN_METADATA will otherwise report that the plugin was built in debug mode and
-            // the main binary will refuse to load it.
-            builder.define("QT_NO_DEBUG", None);
-        }
-    }
-
     /// Returns the list of Moc products. Especially the qml_metatypes.json files are needed for
     /// the QML module generation later
-    fn moc_cpp_files(&mut self, qtbuild: &mut qt_build_utils::QtBuild) -> Vec<MocProducts> {
+    fn moc_cpp_files(&mut self) -> Vec<MocProducts> {
         self.cpp_files.iter().filter(|file| file.enable_moc).map(|CppFile {
             path,
             moc_arguments,
@@ -783,7 +747,7 @@ impl CxxQtBuilder {
                 }
                 moc_arguments = moc_arguments.uri(qml_module.uri.clone());
             }
-            let moc_products = qtbuild.moc().compile(path, moc_arguments);
+            let moc_products = self.qt_build.moc().compile(path, moc_arguments);
             // Include the moc folder
             if let Some(dir) = moc_products.cpp.parent() {
                 self.cc_builder.include(dir);
@@ -841,7 +805,6 @@ impl CxxQtBuilder {
 
     fn build_qml_modules(
         &mut self,
-        qtbuild: &mut qt_build_utils::QtBuild,
         moc_products: &[MocProducts],
     ) -> Vec<qt_build_utils::Initializer> {
         let mut initializer_functions = Vec::new();
@@ -898,13 +861,13 @@ impl CxxQtBuilder {
             std::fs::write(&builtins_path, include_str!("../cpp/builtins.h"))
                 .expect("Failed to write builtins.h");
             qml_metatypes_json.push(
-                qtbuild
+                self.qt_build
                     .moc()
                     .compile(builtins_path, MocArguments::default())
                     .metatypes_json,
             );
 
-            let qml_module_registration_files = qtbuild.register_qml_module(
+            let qml_module_registration_files = self.qt_build.register_qml_module(
                 &qml_metatypes_json,
                 &qml_module.uri,
                 qml_module.version_major,
@@ -952,7 +915,7 @@ impl CxxQtBuilder {
                     cc_builder.define("QT_NO_DEBUG", None);
                     // If we're actually in debug mode, emit a warning to inform the user about
                     // this issue
-                    if Self::is_debug() {
+                    if qt_build_utils::utils::is_debug() {
                         println!(
                             "cargo::warning=Building a dynamic QML module plugin in debug mode under MSVC sets QT_NO_DEBUG, as Rust plugins will always link against the release Qt libraries.\nQ_ASSERT, Q_CHECK_PTR, etc. are disabled!"
                         );
@@ -1136,9 +1099,7 @@ extern "C" bool {init_fun}() {{
         // Build the initializer call into a separate library to be linked with whole-archive.
         // We can just use a plain cc::Build for this, as this doesn't use any non-standard
         // features.
-        let mut init_call_builder = cc::Build::new();
-        let includes: &[&str] = &[]; // <-- Needed for type annotations
-        Self::setup_cc_builder(&mut init_call_builder, includes);
+        let mut init_call_builder = self.qt_build.new_cc_builder();
 
         let init_call = format!(
             "{declaration}\nstatic const bool do_init_{key} = {init_call}",
@@ -1202,32 +1163,19 @@ extern "C" bool {init_fun}() {{
         self.qrc_files.extend(new_qrc_files);
     }
 
-    fn generate_cpp_from_qrc_files(
-        &mut self,
-        qtbuild: &mut qt_build_utils::QtBuild,
-    ) -> Vec<qt_build_utils::Initializer> {
+    fn generate_cpp_from_qrc_files(&mut self) -> Vec<qt_build_utils::Initializer> {
         self.qrc_files
             .iter()
             .map(|qrc_file| {
                 // Also ensure that each of the files in the qrc can cause a change
-                for qrc_inner_file in qtbuild.rcc().list(qrc_file) {
+                for qrc_inner_file in self.qt_build.rcc().list(qrc_file) {
                     println!("cargo::rerun-if-changed={}", qrc_inner_file.display());
                 }
                 // We need to link this using an object file or +whole-achive, the static initializer of
                 // the qrc file isn't lost.
-                qtbuild.rcc().compile(qrc_file)
+                self.qt_build.rcc().compile(qrc_file)
             })
             .collect()
-    }
-
-    /// The Qt modules of this crate and its dependencies, sorted, so that every build links them
-    /// in the same order and the build is reproducible.
-    fn qt_modules(&self, dependencies: &[Dependency]) -> BTreeSet<String> {
-        let mut qt_modules: BTreeSet<String> = self.qt_modules.iter().cloned().collect();
-        for dependency in dependencies {
-            qt_modules.extend(dependency.manifest.qt_modules.iter().cloned());
-        }
-        qt_modules
     }
 
     /// Generate and compile cxx-qt C++ code, as well as compile any additional files from
@@ -1240,46 +1188,41 @@ extern "C" bool {init_fun}() {{
         // Also write the common headers first, to make sure they don't conflict with any
         // dependencies
         Self::write_common_headers();
-        let dependencies = Dependency::find_all();
-        for dependency in &dependencies {
-            self.include_dependency(dependency);
+        for dependency in &self.dependencies {
+            Self::include_dependency(dependency);
         }
-        let qt_modules = self.qt_modules(&dependencies);
 
         // Ensure that the linker is setup correctly for Cargo builds
         qt_build_utils::QtPlatformLinker::init();
 
         let header_root = dir::header_root();
 
-        let mut qtbuild = qt_build_utils::QtBuild::new(qt_modules.iter().cloned().collect())
-            .expect("Could not find Qt installation");
         if let Some(autorcc) = env::var_os("CXX_QT_AUTORCC_OPTIONS") {
             let autorcc = autorcc
                 .to_str()
                 .expect("CXX_QT_AUTORCC_OPTIONS are not UTF-8!");
             let autorcc: Vec<_> = autorcc.split(':').collect();
-            qtbuild = qtbuild.autorcc_options(autorcc);
+            self.qt_build = self.qt_build.autorcc_options(autorcc);
         }
-        let object_files = qtbuild.cargo_link_libraries(&mut self.cc_builder);
+        let object_files = self.qt_build.cargo_link_libraries();
         self.cc_builder.objects(object_files);
 
         // Define the Qt cfg to cargo
         //
         // TODO: do we have this as a helper on QtBuild too?
-        qt_build_utils::CfgGenerator::new(qtbuild.version())
+        qt_build_utils::CfgGenerator::new(self.qt_build.version())
             .prefix("cxxqt_")
             .range_major(5..=7)
             .build();
 
-        // Ensure that Qt modules and apple framework are linked and searched correctly
-        let mut include_paths = qtbuild.include_paths();
-        include_paths.push(header_root.clone());
+        self.cc_builder.include(&header_root);
         // TODO: Some of the code generated by qmltyperegistrar doesn't add the include_prefix to
         // the #include directives.
         // We therefore need to push the full header directory including the prefix as an include path.
         // This is not ideal and should be removed in future as it allows user code direct access
         // to the generated files without any namespacing.
-        include_paths.push(header_root.join(&self.include_prefix));
+        self.cc_builder
+            .include(header_root.join(&self.include_prefix));
 
         // Export the generated headers for this crate
         {
@@ -1318,24 +1261,22 @@ extern "C" bool {init_fun}() {{
             }
         }
 
-        Self::setup_cc_builder(&mut self.cc_builder, &include_paths);
-
         // Generate files
         self.generate_cpp_files_from_cxxqt_bridges(&header_root, &self.include_prefix.clone());
 
-        let moc_products = self.moc_cpp_files(&mut qtbuild);
+        let moc_products = self.moc_cpp_files();
         for cpp_file in self.cpp_files.iter().filter(|file| file.compile) {
             self.cc_builder.file(&cpp_file.path);
         }
 
         // Bridges for QML modules are handled separately because
         // the metatypes_json generated by moc needs to be passed to qmltyperegistrar
-        let module_initializers = self.build_qml_modules(&mut qtbuild, &moc_products);
+        let module_initializers = self.build_qml_modules(&moc_products);
 
         self.generate_qrc_files_from_resources();
-        let qrc_initializers = self.generate_cpp_from_qrc_files(&mut qtbuild);
+        let qrc_initializers = self.generate_cpp_from_qrc_files();
 
-        let dependency_initializers = dependencies::initializers(&dependencies);
+        let dependency_initializers = dependencies::initializers(&self.dependencies);
         let private_initializers = dependency_initializers
             .into_iter()
             .chain(qrc_initializers)
@@ -1363,32 +1304,17 @@ extern "C" bool {init_fun}() {{
             self.cc_builder.compile(&static_lib_name());
         }
 
+        let dependencies = self.dependencies;
         Interface {
             manifest: Manifest {
                 name: crate_name(),
                 link_name: link_name().unwrap_or_default(),
                 initializers: vec![public_initializer.strip_file()],
-                qt_modules: qt_modules.into_iter().collect(),
+                qt_modules: self.qt_build.qt_modules().clone(),
                 exported_include_prefixes: vec![],
             },
             dependencies,
             ..Default::default()
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn release_builds_are_no_debug_builds() {
-        // What Cargo passes to build scripts with and without debug info.
-        assert!(CxxQtBuilder::is_debug_value(Some("true")));
-        assert!(!CxxQtBuilder::is_debug_value(Some("false")));
-        // The values of the `debug` setting of a profile that mean no debug info.
-        assert!(!CxxQtBuilder::is_debug_value(Some("0")));
-        assert!(!CxxQtBuilder::is_debug_value(Some("none")));
-        assert!(!CxxQtBuilder::is_debug_value(None));
     }
 }

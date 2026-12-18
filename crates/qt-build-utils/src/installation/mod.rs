@@ -12,7 +12,7 @@ pub(crate) mod qt_minimal;
 mod shared;
 
 use semver::Version;
-use std::{collections::HashSet, path::PathBuf};
+use std::{collections::BTreeSet, path::PathBuf};
 
 use crate::QtTool;
 
@@ -24,15 +24,15 @@ pub trait QtInstallation {
     /// Return the framework paths for Qt
     ///
     /// This is intended to be passed to whichever tool you are using to invoke the C++ compiler.
-    fn framework_paths(&self, qt_modules: &[String]) -> Vec<PathBuf>;
+    fn framework_paths(&self, qt_modules: &BTreeSet<String>) -> Vec<PathBuf>;
     /// Return the include paths for Qt, including Qt module subdirectories.
     ///
     /// This is intended to be passed to whichever tool you are using to invoke the C++ compiler.
-    fn include_paths(&self, qt_modules: &[String]) -> Vec<PathBuf>;
+    fn include_paths(&self, qt_modules: &BTreeSet<String>) -> Vec<PathBuf>;
     /// Configure Cargo to link to the given Qt modules
     /// The returned object files must be linked separately with [cc::Build::objects]
     /// until Cargo/rustc have a stable interface to link object files.
-    fn link_modules(&self, builder: &mut cc::Build, qt_modules: &[String]) -> HashSet<PathBuf>;
+    fn link_modules(&self, qt_modules: &BTreeSet<String>) -> BTreeSet<PathBuf>;
     /// Find the path to a given Qt tool for the Qt installation
     fn try_find_tool(&self, tool: QtTool) -> anyhow::Result<PathBuf>;
     /// Version of the detected Qt installation
