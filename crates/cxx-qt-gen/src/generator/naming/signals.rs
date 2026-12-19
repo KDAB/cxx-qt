@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: MIT OR Apache-2.0
 use crate::{naming::Name, parser::signals::ParsedSignal};
+use proc_macro2::Span;
 use quote::format_ident;
 use syn::{Ident, Result};
 
@@ -72,10 +73,14 @@ impl QSignalHelperNames {
             namespace.join("::")
         };
 
+        // CXX generates the free connect function with the span of this name. Resolve it at the call
+        // site, so that lints treat the function as code from a macro, but keep it located at the
+        // QObject name, so that errors are still reported there.
         let connect_name = Name::new(format_ident!(
             "{}_{}",
             qobject_name.rust_unqualified(),
-            idents.connect_name.rust_unqualified()
+            idents.connect_name.rust_unqualified(),
+            span = Span::call_site().located_at(qobject_name.rust_unqualified().span())
         ))
         .with_cxx_name(format!(
             "{}_{}",
@@ -146,5 +151,29 @@ mod tests {
             &format_ident!("connect_existing_signal")
         );
         assert_eq!(names.on_name, format_ident!("on_existing_signal"));
+    }
+
+    #[test]
+    fn test_helper_connect_name_located_at_qobject_name() {
+        // Parse from strings, so that the names point at source code like the names of a bridge do.
+        // Outside of a procedural macro a span has no hygiene, so this only checks the location.
+        let method = syn::parse_str("fn ready(self: Pin<&mut MyObject>);").unwrap();
+        let qsignal = ParsedSignal::mock(&method);
+        let qobject_name = Name::new(syn::parse_str("MyObject").unwrap());
+
+        let names = QSignalHelperNames::new(&QSignalNames::from(&qsignal), &qobject_name).unwrap();
+        assert_eq!(
+            names.connect_name.rust_unqualified(),
+            &format_ident!("MyObject_connect_ready")
+        );
+        assert_eq!(
+            names
+                .connect_name
+                .rust_unqualified()
+                .span()
+                .source_text()
+                .as_deref(),
+            Some("MyObject")
+        );
     }
 }

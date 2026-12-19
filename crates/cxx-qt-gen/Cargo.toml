@@ -24,6 +24,8 @@ indoc = "2.0"
 
 [dev-dependencies]
 pretty_assertions = "1.2"
+# Gives spans parsed from a string their source text, which the span tests check.
+proc-macro2 = { workspace = true, features = ["span-locations"] }
 
 [lints]
 workspace = true

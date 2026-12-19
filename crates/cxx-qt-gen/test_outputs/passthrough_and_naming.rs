@@ -179,6 +179,7 @@ pub mod ffi {
     extern "Rust" {
         #[cxx_name = "createRs"]
         #[namespace = "cxx_qt::multi_object::cxx_qt_MyObject"]
+        #[allow(clippy::unnecessary_box_returns)]
         fn create_rs_MyObjectRust() -> Box<MyObjectRust>;
     }
     unsafe extern "C++" {
@@ -305,6 +306,7 @@ pub mod ffi {
     extern "Rust" {
         #[cxx_name = "createRs"]
         #[namespace = "second_object::cxx_qt_SecondObject"]
+        #[allow(clippy::unnecessary_box_returns)]
         fn create_rs_SecondObjectRust() -> Box<SecondObjectRust>;
     }
     unsafe extern "C++" {
@@ -355,6 +357,7 @@ pub mod ffi {
     extern "Rust" {
         #[cxx_name = "createRs"]
         #[namespace = "my_namespace::cxx_qt_MyRustName"]
+        #[allow(clippy::unnecessary_box_returns)]
         #[allow(clippy::unnecessary_box_returns)]
         fn create_rs_ThirdObjectRust() -> Box<ThirdObjectRust>;
     }
