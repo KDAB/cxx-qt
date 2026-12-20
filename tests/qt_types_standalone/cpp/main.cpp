@@ -17,6 +17,7 @@
 #include "qdate.h"
 #include "qdatetime.h"
 #include "qflags.h"
+#include "qfont.h"
 #include "qgenericmatrix.h"
 #include "qguiapplication.h"
 #include "qhash.h"
@@ -76,6 +77,7 @@ main(int argc, char* argv[])
   runTest(QScopedPointer<QObject>(new QCoreApplicationTest));
   runTest(QScopedPointer<QObject>(new QDateTest));
   runTest(QScopedPointer<QObject>(new QDateTimeTest));
+  runTest(QScopedPointer<QObject>(new QFontTest));
   runTest(QScopedPointer<QObject>(new QFlagsTest));
   runTest(QScopedPointer<QObject>(new QGenericMatrixTest));
   runTest(QScopedPointer<QObject>(new QGuiApplicationTest));
