@@ -186,5 +186,13 @@ qstringTrimmed(const QString& string)
   return string.trimmed();
 }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+bool
+qstringEqStr(const QString& lhs, rust::Str rhs)
+{
+  return lhs == QUtf8StringView(rhs.data(), rhs.size());
+}
+#endif
+
 }
 }
