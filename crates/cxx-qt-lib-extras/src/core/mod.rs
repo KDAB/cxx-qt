@@ -14,3 +14,9 @@ pub use qcommandlineoption::{QCommandLineOption, QCommandLineOptionFlag, QComman
 
 mod qcommandlineparser;
 pub use qcommandlineparser::QCommandLineParser;
+
+mod qstandardpaths;
+pub use qstandardpaths::{
+    QStandardPaths, QStandardPathsLocateOption, QStandardPathsLocateOptions,
+    QStandardPathsStandardLocation,
+};
