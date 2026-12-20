@@ -99,9 +99,6 @@ impl qobject::ThreadingWebsite {
             return;
         }
 
-        // Indicate that we are loading
-        self.as_mut().set_title(QString::from("Loading..."));
-
         // Fetch items we need to move into the thread
         // ANCHOR: book_qt_thread
         let qt_thread = self.qt_thread();
@@ -110,6 +107,13 @@ impl qobject::ThreadingWebsite {
 
         // Spawn a Rust thread to simulate the slow network request
         std::thread::spawn(move || {
+            // Indicate that we are loading
+            qt_thread
+                .queue_blocking(move |qobject_website| {
+                    qobject_website.set_title(QString::from("Loading..."));
+                })
+                .unwrap();
+
             // Wait for 1 second
             std::thread::sleep(std::time::Duration::from_secs(1));
 

@@ -54,8 +54,9 @@ public:
   }
 
   template<typename A>
-  ::std::uint8_t queue(::rust::Fn<void(T& self, ::rust::Box<A> arg)> func,
-                       ::rust::Box<A> arg) const
+  ::std::uint8_t invokeMethod(::rust::Fn<void(T& self, ::rust::Box<A> arg)> func,
+                              ::rust::Box<A> arg,
+                              Qt::ConnectionType connType) const
   {
     const static ::std::uint8_t sObjectDestroyed = 1;
     const static ::std::uint8_t sInvokeMethodFailed = 2;
@@ -83,11 +84,25 @@ public:
 
     // Add the lambda to the queue
     if (!QMetaObject::invokeMethod(
-          m_obj->ptr, ::std::move(lambda), Qt::QueuedConnection)) {
+          m_obj->ptr, ::std::move(lambda), connType)) {
       return sInvokeMethodFailed;
     }
 
     return 0;
+  }
+
+  template<typename A>
+  ::std::uint8_t queue(::rust::Fn<void(T& self, ::rust::Box<A> arg)> func,
+                       ::rust::Box<A> arg) const
+  {
+    return this->invokeMethod(::std::move(func), ::std::move(arg), Qt::QueuedConnection);
+  }
+
+  template<typename A>
+  ::std::uint8_t queueBlocking(::rust::Fn<void(T& self, ::rust::Box<A> arg)> func,
+                               ::rust::Box<A> arg) const
+  {
+    return this->invokeMethod(::std::move(func), ::std::move(arg), Qt::BlockingQueuedConnection);
   }
 
 private:
@@ -115,6 +130,15 @@ cxxQtThreadQueue(const CxxQtThread<T>& cxxQtThread,
                  ::rust::Box<A> arg)
 {
   return cxxQtThread.queue(::std::move(func), ::std::move(arg));
+}
+
+template<typename A, typename T>
+::std::uint8_t
+cxxQtThreadQueueBlocking(const CxxQtThread<T>& cxxQtThread,
+                         ::rust::Fn<void(T& self, ::rust::Box<A> arg)> func,
+                         ::rust::Box<A> arg)
+{
+  return cxxQtThread.queueBlocking(::std::move(func), ::std::move(arg));
 }
 
 template<typename T>

@@ -206,8 +206,14 @@ pub trait Threading: Sized {
     #[doc(hidden)]
     fn queue<F>(cxx_qt_thread: &CxxQtThread<Self>, f: F) -> Result<(), ThreadingQueueError>
     where
-        F: FnOnce(core::pin::Pin<&mut Self>),
-        F: Send + 'static;
+        F: FnOnce(core::pin::Pin<&mut Self>) + Send + 'static;
+
+    #[doc(hidden)]
+    fn queue_blocking<F>(
+        cxx_qt_thread: &CxxQtThread<Self>, f: F
+    ) -> Result<(), ThreadingQueueError>
+    where
+        F: FnOnce(core::pin::Pin<&mut Self>) + Send + 'static;
 
     #[doc(hidden)]
     fn threading_clone(cxx_qt_thread: &CxxQtThread<Self>) -> CxxQtThread<Self>;

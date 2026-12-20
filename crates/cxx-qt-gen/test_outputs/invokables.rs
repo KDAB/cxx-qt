@@ -140,6 +140,14 @@ mod ffi {
             arg: Box<MyObjectCxxQtThreadQueuedFn>,
         ) -> u8;
         #[doc(hidden)]
+        #[cxx_name = "cxxQtThreadQueueBlocking"]
+        #[namespace = "rust::cxxqt1"]
+        fn cxx_qt_ffi_MyObject_cxxQtThreadQueueBlocking(
+            cxx_qt_thread: &MyObjectCxxQtThread,
+            func: fn(Pin<&mut MyObject>, Box<MyObjectCxxQtThreadQueuedFn>),
+            arg: Box<MyObjectCxxQtThreadQueuedFn>,
+        ) -> u8;
+        #[doc(hidden)]
         #[cxx_name = "cxxQtThreadClone"]
         #[namespace = "rust::cxxqt1"]
         fn cxx_qt_ffi_MyObject_cxxQtThreadClone(
@@ -291,8 +299,7 @@ impl cxx_qt::Threading for ffi::MyObject {
         f: F,
     ) -> std::result::Result<(), cxx_qt::ThreadingQueueError>
     where
-        F: FnOnce(core::pin::Pin<&mut ffi::MyObject>),
-        F: Send + 'static,
+        F: FnOnce(core::pin::Pin<&mut ffi::MyObject>) + Send + 'static,
     {
         #[allow(clippy::boxed_local)]
         #[doc(hidden)]
@@ -306,6 +313,34 @@ impl cxx_qt::Threading for ffi::MyObject {
             inner: std::boxed::Box::new(f),
         };
         match ffi::cxx_qt_ffi_MyObject_cxxQtThreadQueue(
+            cxx_qt_thread,
+            func,
+            std::boxed::Box::new(arg),
+        ) {
+            0 => Ok(()),
+            others => Err(others.into()),
+        }
+    }
+    #[doc(hidden)]
+    fn queue_blocking<F>(
+        cxx_qt_thread: &ffi::MyObjectCxxQtThread,
+        f: F,
+    ) -> std::result::Result<(), cxx_qt::ThreadingQueueError>
+    where
+        F: FnOnce(core::pin::Pin<&mut ffi::MyObject>) + Send + 'static,
+    {
+        #[allow(clippy::boxed_local)]
+        #[doc(hidden)]
+        fn func(
+            obj: core::pin::Pin<&mut ffi::MyObject>,
+            arg: std::boxed::Box<MyObjectCxxQtThreadQueuedFn>,
+        ) {
+            (arg.inner)(obj)
+        }
+        let arg = MyObjectCxxQtThreadQueuedFn {
+            inner: std::boxed::Box::new(f),
+        };
+        match ffi::cxx_qt_ffi_MyObject_cxxQtThreadQueueBlocking(
             cxx_qt_thread,
             func,
             std::boxed::Box::new(arg),
