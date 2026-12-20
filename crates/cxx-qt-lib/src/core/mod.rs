@@ -98,8 +98,8 @@ pub use qstringlist::QStringList;
 
 mod qt;
 pub use qt::{
-    AspectRatioMode, BGMode, CaseSensitivity, ClipOperation, ConnectionType, DateFormat, FillRule,
-    GlobalColor, ItemDataRole, ItemFlag, ItemFlags, KeyboardModifier, KeyboardModifiers,
+    AspectRatioMode, BGMode, CaseSensitivity, ClipOperation, ConnectionType, DateFormat, DayOfWeek,
+    FillRule, GlobalColor, ItemDataRole, ItemFlag, ItemFlags, KeyboardModifier, KeyboardModifiers,
     LayoutDirection, MouseButton, MouseButtons, Orientation, Orientations, PenCapStyle,
     PenJoinStyle, PenStyle, SizeMode, SplitBehaviorFlags, TimeSpec, TransformationMode,
 };

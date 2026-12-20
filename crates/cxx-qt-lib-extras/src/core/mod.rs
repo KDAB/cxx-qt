@@ -14,3 +14,10 @@ pub use qcommandlineoption::{QCommandLineOption, QCommandLineOptionFlag, QComman
 
 mod qcommandlineparser;
 pub use qcommandlineparser::QCommandLineParser;
+
+mod qlocale;
+pub use qlocale::{
+    QLocale, QLocaleCurrencySymbolFormat, QLocaleDataSizeFormat, QLocaleDataSizeFormats,
+    QLocaleFormatType, QLocaleLanguage, QLocaleLanguageCodeType, QLocaleLanguageCodeTypes,
+    QLocaleMeasurementSystem, QLocaleTagSeparator,
+};
