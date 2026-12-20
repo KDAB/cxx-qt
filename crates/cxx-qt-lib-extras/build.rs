@@ -52,6 +52,7 @@ fn main() {
             "src/core/qeventloop.rs",
             "src/core/qcommandlineoption.rs",
             "src/core/qcommandlineparser.rs",
+            "src/core/qsysinfo.rs",
             "src/gui/qapplication.rs",
         ])
         .cpp_files([
