@@ -14,3 +14,6 @@ pub use qcommandlineoption::{QCommandLineOption, QCommandLineOptionFlag, QComman
 
 mod qcommandlineparser;
 pub use qcommandlineparser::QCommandLineParser;
+
+mod qsysinfo;
+pub use qsysinfo::QSysInfo;
