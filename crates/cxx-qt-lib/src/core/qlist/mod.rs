@@ -165,7 +165,12 @@ where
     ///
     /// The value is a reference here so it can be opaque or trivial but
     /// note that the value is copied when being inserted into the list.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `pos < 0 || pos > self.len()`.
     pub fn insert_clone(&mut self, pos: isize, value: &T) {
+        self.assert_insert_position(pos);
         T::insert_clone(self, pos, value);
     }
 
@@ -191,7 +196,16 @@ where
     /// Removes the element at index position `pos`.
     ///
     /// Element removal will preserve the list's capacity and not reduce the amount of allocated memory.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `pos < 0 || pos >= self.len()`.
     pub fn remove(&mut self, pos: isize) {
+        let len = self.len();
+        assert!(
+            pos >= 0 && pos < len,
+            "removal index out of bounds: the len is {len} but the index is {pos}"
+        );
         T::remove(self, pos);
     }
 
@@ -200,8 +214,21 @@ where
     /// If you know in advance how large the list will be, you should call this function to prevent reallocations and memory fragmentation. If you resize the list often, you are also likely to get better performance.
     ///
     /// If in doubt about how much space shall be needed, it is usually better to use an upper bound as `size`, or a high estimate of the most likely size, if a strict upper bound would be much bigger than this. If `size` is an underestimate, the list will grow as needed once the reserved size is exceeded, which may lead to a larger allocation than your best overestimate would have and will slow the operation that triggers it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `size` is negative.
     pub fn reserve(&mut self, size: isize) {
+        assert!(size >= 0, "size must not be negative, but is {size}");
         T::reserve(self, size);
+    }
+
+    fn assert_insert_position(&self, pos: isize) {
+        let len = self.len();
+        assert!(
+            pos >= 0 && pos <= len,
+            "insertion index out of bounds: the len is {len} but the index is {pos}"
+        );
     }
 
     /// Helper function for handling Rust values.
@@ -222,7 +249,12 @@ where
     }
 
     /// Inserts item `value` into the list at index position `pos`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `pos < 0 || pos > self.len()`.
     pub fn insert(&mut self, pos: isize, value: T) {
+        self.assert_insert_position(pos);
         T::insert(self, pos, value);
     }
 }
@@ -601,5 +633,59 @@ mod test {
         assert_ne!(qlist, &[QString::from("a"), QString::from("c")]);
         assert_ne!(qlist, [QString::from("a"), QString::from("c")][..]);
         assert_ne!(qlist, &[QString::from("a"), QString::from("c")][..]);
+    }
+
+    #[test]
+    fn qlist_insert_remove_at_bounds() {
+        let mut qlist = QList::<u8>::default();
+        qlist.insert(0, 1);
+        qlist.insert(1, 3);
+        qlist.insert_clone(1, &2);
+        assert_eq!(Vec::from(&qlist), [1, 2, 3]);
+        qlist.remove(2);
+        qlist.remove(0);
+        assert_eq!(Vec::from(&qlist), [2]);
+    }
+
+    #[test]
+    #[should_panic(expected = "index out of bounds")]
+    fn qlist_insert_past_end() {
+        let mut qlist = QList::<u8>::from([0, 1, 2]);
+        qlist.insert(4, 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "index out of bounds")]
+    fn qlist_insert_negative() {
+        let mut qlist = QList::<u8>::from([0, 1, 2]);
+        qlist.insert(-1, 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "index out of bounds")]
+    fn qlist_insert_clone_past_end() {
+        let mut qlist = QList::<u8>::from([0, 1, 2]);
+        qlist.insert_clone(4, &0);
+    }
+
+    #[test]
+    #[should_panic(expected = "index out of bounds")]
+    fn qlist_remove_past_end() {
+        let mut qlist = QList::<u8>::from([0, 1, 2]);
+        qlist.remove(3);
+    }
+
+    #[test]
+    #[should_panic(expected = "index out of bounds")]
+    fn qlist_remove_negative() {
+        let mut qlist = QList::<u8>::from([0, 1, 2]);
+        qlist.remove(-1);
+    }
+
+    #[test]
+    #[should_panic(expected = "size must not be negative")]
+    fn qlist_reserve_negative() {
+        let mut qlist = QList::<u8>::from([0, 1, 2]);
+        qlist.reserve(-1);
     }
 }
